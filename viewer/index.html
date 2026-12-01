@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Chess openings</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231f2328'/%3E%3Ccircle cx='8' cy='8' r='2' fill='%23fff'/%3E%3Ccircle cx='3.5' cy='4' r='1.2' fill='%23fff'/%3E%3Ccircle cx='12.5' cy='4' r='1.2' fill='%23fff'/%3E%3Ccircle cx='8' cy='13' r='1.2' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "chess.js": "/vendor/chess.js",
+    "d3-force": "/vendor/d3-force.js",
+    "d3-dispatch": "/vendor/d3-dispatch.js",
+    "d3-quadtree": "/vendor/d3-quadtree.js",
+    "d3-timer": "/vendor/d3-timer.js"
+  }
+}
+</script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="/">
+    <svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 8 3.5 4M8 8l4.5-4M8 8v5"/><circle cx="8" cy="8" r="2"/><circle cx="3.5" cy="4" r="1.25"/><circle cx="12.5" cy="4" r="1.25"/><circle cx="8" cy="13" r="1.25"/></svg>
+    <span>Chess openings</span>
+  </a>
+  <span class="summary" id="summary"></span>
+  <div class="search">
+    <input id="search" type="search" placeholder="Search openings" autocomplete="off" spellcheck="false" aria-label="Search openings">
+    <ul class="results" id="results" hidden></ul>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage" aria-label="Graph of positions">
+    <canvas id="graph"></canvas>
+    <div class="stage-tools">
+      <button class="btn btn-sm" id="fit" type="button">Fit</button>
+    </div>
+    <ul class="legend" id="legend"></ul>
+    <p class="hint">Scroll to zoom · drag to move · click a position</p>
+    <div class="tooltip" id="tooltip" hidden></div>
+  </section>
+
+  <aside class="side">
+    <section class="box">
+      <header class="box-head">
+        <h1 id="title">Starting position</h1>
+        <span class="pill" id="eco" hidden></span>
+      </header>
+      <div class="box-body">
+        <div class="board" id="board"></div>
+        <div class="controls">
+          <button class="btn btn-icon" id="back" type="button" title="Back (←)" aria-label="Back"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
+          <button class="btn btn-icon" id="forward" type="button" title="Most played move (→)" aria-label="Most played move"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+          <button class="btn btn-sm" id="start" type="button">Start</button>
+          <button class="btn btn-sm" id="flip" type="button">Flip</button>
+          <span class="status" id="status"></span>
+        </div>
+        <ol class="line" id="line"></ol>
+      </div>
+    </section>
+
+    <section class="box">
+      <header class="box-head">
+        <h2>Results</h2>
+        <span class="caption" id="games"></span>
+      </header>
+      <div class="box-body" id="results-body"></div>
+    </section>
+
+    <section class="box">
+      <header class="box-head">
+        <h2>Next moves</h2>
+        <span class="caption" id="next-caption"></span>
+      </header>
+      <ul class="rows" id="next"></ul>
+    </section>
+
+    <section class="box">
+      <header class="box-head">
+        <h2>Reached from</h2>
+        <span class="caption" id="previous-caption"></span>
+      </header>
+      <ul class="rows" id="previous"></ul>
+    </section>
+  </aside>
+</main>
+
+</body>
+</html>

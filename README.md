@@ -67,6 +67,32 @@ Obsidian treats file names without regard to case. If two FENs differ only in ca
 
 On the first run, the vault gets a graph view setting with arrows and one color per opening family: A flank openings, B semi-open games, C open games and the French, D closed games, E Indian defences.
 
+## Viewer
+
+You can also explore the vault in the browser, without Obsidian:
+
+```
+npm run view
+```
+
+Then open `http://127.0.0.1:4174`. The page reads the notes in `output/`, so run `npm start` first.
+
+- The graph starts from the starting position in the middle and fans out move by move. Node size is the number of games, color is the opening family.
+- Click a position to see its board, results, next moves and the positions that lead to it. The path from the start is drawn in the graph.
+- Play moves on the board by clicking or dragging. If the position is in the graph, the graph follows. If not, the board keeps going so you can find your way back.
+- Search openings by name or ECO code, for example "Najdorf" or "C42".
+- Scroll to zoom, drag the background to move and drag a position to pull it around. Use ← and → to step back or play the most played move, and F to flip the board.
+- The address bar keeps the current moves, so a link opens the same position.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--output` | `output` | Folder with the notes. |
+| `--port` | `4174` | Port of the web server. |
+
+```
+npm run view -- --port 8080
+```
+
 ## License
 
-MIT. Opening names come from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0).
+MIT. Opening names come from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). The chess pieces in `viewer/pieces` are by [Colin M.L. Burnett](https://commons.wikimedia.org/wiki/User:Cburnett) ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)).

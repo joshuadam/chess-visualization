@@ -5,7 +5,7 @@ import { Chess } from 'chess.js'
 import { parseMoves } from './pgn.js'
 import { positionKey, startFen } from './tree.js'
 
-const families = { A: 0x4e79a7, B: 0xf28e2b, C: 0xe15759, D: 0x76b7b2, E: 0x59a14f }
+const families = { A: 0x8250df, B: 0xbc4c00, C: 0xcf222e, D: 0x1a7f37, E: 0x1b7c83 }
 
 export async function loadOpenings() {
   const text = await readFile(new URL('../data/openings.tsv', import.meta.url), 'utf8')
