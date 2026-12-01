@@ -1,0 +1,17 @@
+{
+  "name": "chess-visualization",
+  "version": "1.0.0",
+  "description": "Turn chess games into an Obsidian vault of opening positions",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "chess.js": "^1.4.0"
+  }
+}

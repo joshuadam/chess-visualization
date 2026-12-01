@@ -1,0 +1,72 @@
+# Chess Visualization
+
+Turn a pile of chess games into an [Obsidian](https://obsidian.md) vault. Every position from the openings becomes a note. Each note has its FEN, a board, statistics and a link to every position that was played next. Open the vault's graph view to see the whole opening landscape of your games, or of master chess.
+
+## Usage
+
+Requires Node.js 18 or newer.
+
+```
+npm install
+npm start
+```
+
+1. Put one or more `.pgn` files in `input/`.
+2. Run `npm start`.
+3. In Obsidian, choose **Open folder as vault** and select `output/`.
+4. Open the graph view.
+
+## Getting games
+
+- **Chess.com**: open your game archive (`https://www.chess.com/games/archive`), select games and click download. Or download one month at a time from `https://api.chess.com/pub/player/<username>/games/<year>/<month>/pgn`.
+- **Lichess**: open `https://lichess.org/api/games/user/<username>` in your browser to download all your games.
+- **Master games**: any PGN database works, for example the weekly downloads of [The Week in Chess](https://theweekinchess.com). Big databases load faster when the games are cut to their first moves.
+
+Variant games (Chess960, From Position and similar) are skipped.
+
+## Options
+
+```
+npm start -- --plies 20 --min-games 2 --max-notes 5000
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--plies` | `20` | How deep to go, in half-moves. 20 plies = 10 moves. |
+| `--min-games` | `2` | Skip positions that occur in fewer games. |
+| `--max-notes` | `5000` | Keep only the most played positions. Obsidian's graph view gets slow above about 20,000 notes. |
+| `--input` | `input` | Folder with `.pgn` files. |
+| `--output` | `output` | Folder for the vault. Notes in it are replaced on every run. |
+
+Big databases work too. 1.4 million games take about 30 seconds and 400 MB of memory.
+
+## Output
+
+One note is one position. The file name is the position's FEN without the move counters, with `/` replaced by `-`:
+
+```
+output/
+  rnbqkbnr-pppppppp-8-8-8-8-PPPPPPPP-RNBQKBNR w KQkq -.md
+  rnbqkbnr-pppppppp-8-8-4P3-8-PPPP1PPP-RNBQKBNR b KQkq -.md
+  ...
+```
+
+Every game is followed for `--plies` half-moves. The game count of a position is the number of games that reached it, by any move order. Different move orders that reach the same position lead to the same note, so the graph shows where move orders meet. A position can be popular even when every move order that leads to it is rare. Such a note has no previous positions.
+
+A note contains:
+
+- the FEN, game count and results as properties
+- the opening name and ECO code, from the [Lichess opening list](https://github.com/lichess-org/chess-openings)
+- a board diagram, a move order that reaches the position and a link to the Lichess analysis board
+- **Next positions**: every move played from the position, linking to the position it leads to
+- **Previous positions**: every position that leads here, with the move that was played
+
+The starting position and every named opening have an alias, so you can search for "Starting position" or "Sicilian Defense: Najdorf Variation" in the quick switcher.
+
+Obsidian treats file names without regard to case. If two FENs differ only in case, the less played one gets ` (2)` at the end of its name.
+
+On the first run, the vault gets a graph view setting with arrows and one color per opening family: A flank openings, B semi-open games, C open games and the French, D closed games, E Indian defences.
+
+## License
+
+MIT. Opening names come from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0).
