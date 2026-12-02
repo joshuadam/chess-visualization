@@ -6,7 +6,8 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "view": "node src/server.js"
+    "view": "node src/server.js",
+    "export": "node src/export.js"
   },
   "engines": {
     "node": ">=18"

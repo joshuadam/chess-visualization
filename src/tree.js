@@ -93,9 +93,10 @@ export function buildTree({ count, plies, moves, results, names }, { minGames, m
         nodes.set(node.hash, node)
       }
       if (!node) continue
+      found[slot] = node
+      if (node === root) continue
       node.games += tallies[slot * 5]
       for (let r = 0; r < 4; r++) node.results[r] += tallies[slot * 5 + 1 + r]
-      found[slot] = node
     }
 
     const current = new Array(count)

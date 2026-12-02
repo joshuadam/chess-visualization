@@ -2,9 +2,9 @@ import { forceSimulation, forceLink, forceManyBody, forceCollide, forceRadial } 
 
 const families = ['A', 'B', 'C', 'D', 'E', '']
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-const dark = matchMedia('(prefers-color-scheme: dark)')
 
-export function createGraph(canvas, { nodes, edges }, { onPick, onHover }) {
+export function createGraph(canvas, { nodes, edges }, { onPick, onHover, still = false }) {
+  const instant = still || reduced.matches
   const context = canvas.getContext('2d')
   const view = { x: 0, y: 0, k: 1 }
   const size = { width: 0, height: 0, ratio: 1 }
@@ -38,10 +38,23 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover }) {
       if (!touched && size.width) fit(false)
       invalidate()
     })
-  if (reduced.matches) simulation.stop().tick(300)
+  let settled = []
+  simulation.on('end.settle', () => {
+    const list = settled
+    settled = null
+    for (const callback of list ?? []) callback()
+  })
+  resize()
+  if (instant) {
+    simulation.stop().tick(400)
+    settled = null
+    fit(false)
+  }
+  new ResizeObserver(resize).observe(canvas)
 
-  new ResizeObserver(() => {
+  function resize() {
     const rect = canvas.getBoundingClientRect()
+    if (rect.width === size.width && rect.height === size.height) return
     const first = !size.width
     size.width = rect.width
     size.height = rect.height
@@ -50,9 +63,9 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover }) {
     canvas.height = Math.round(rect.height * size.ratio)
     if (first) fit(false)
     invalidate()
-  }).observe(canvas)
+  }
 
-  dark.addEventListener('change', () => {
+  document.addEventListener('themechange', () => {
     theme = readTheme()
     invalidate()
   })
@@ -170,6 +183,10 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover }) {
   }
 
   function fit(animate = true) {
+    move(bounds(), animate)
+  }
+
+  function bounds() {
     let minX = Infinity
     let minY = Infinity
     let maxX = -Infinity
@@ -181,11 +198,11 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover }) {
       maxY = Math.max(maxY, node.y + node.r)
     }
     const k = Math.min(size.width / (maxX - minX), size.height / (maxY - minY)) * 0.92
-    move({ x: (minX + maxX) / 2, y: (minY + maxY) / 2, k }, animate)
+    return { x: (minX + maxX) / 2, y: (minY + maxY) / 2, k }
   }
 
   function move(target, animate = true) {
-    if (!animate || reduced.matches) {
+    if (!animate || instant) {
       Object.assign(view, target)
       flight = null
       invalidate()
@@ -331,6 +348,17 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover }) {
 
   return {
     fit,
+    frame(node, zoom, animate = false) {
+      touched = true
+      move({ x: node.x, y: node.y, k: bounds().k * zoom }, animate)
+    },
+    render() {
+      draw(performance.now())
+    },
+    settled(callback) {
+      if (settled) settled.push(callback)
+      else callback()
+    },
     focus(node, path) {
       focus.node = node
       focus.path = new Set(path)

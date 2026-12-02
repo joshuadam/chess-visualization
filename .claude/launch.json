@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "view"],
       "port": 4174
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "../chess-visualization-web", "run", "dev", "--", "--port", "8787"],
+      "port": 8787
     }
   ]
 }

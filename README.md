@@ -1,6 +1,8 @@
 # Chess Visualization
 
-Turn a pile of chess games into an [Obsidian](https://obsidian.md) vault. Every position from the openings becomes a note. Each note has its FEN, a board, statistics and a link to every position that was played next. Open the vault's graph view to see the whole opening landscape of your games, or of master chess.
+![425,573 master games as one graph of opening positions](docs/graph.png)
+
+Turn a pile of chess games into an [Obsidian](https://obsidian.md) vault. Every position from the openings becomes a note. Each note has its FEN, a board, statistics and a link to every position that was played next. Open the vault's graph view to see the whole opening landscape of your games, or of master chess. You can also explore it in the browser, or publish it as a static website.
 
 ## Usage
 
@@ -20,7 +22,7 @@ npm start
 
 - **Chess.com**: open your game archive (`https://www.chess.com/games/archive`), select games and click download. Or download one month at a time from `https://api.chess.com/pub/player/<username>/games/<year>/<month>/pgn`.
 - **Lichess**: open `https://lichess.org/api/games/user/<username>` in your browser to download all your games.
-- **Master games**: any PGN database works, for example the weekly downloads of [The Week in Chess](https://theweekinchess.com). Big databases load faster when the games are cut to their first moves.
+- **Master games**: any PGN database works. The [Lichess broadcast database](https://database.lichess.org/#broadcasts) has over a million games from official over-the-board tournaments under a license that allows you to publish what you make from it (CC BY-SA 4.0). Big databases load faster when the games are cut to their first moves.
 
 Variant games (Chess960, From Position and similar) are skipped.
 
@@ -83,16 +85,45 @@ Then open `http://127.0.0.1:4174`. The page reads the notes in `output/`, so run
 - Search openings by name or ECO code, for example "Najdorf" or "C42".
 - Scroll to zoom, drag the background to move and drag a position to pull it around. Use ← and → to step back or play the most played move, and F to flip the board.
 - The address bar keeps the current moves, so a link opens the same position.
+- The theme follows the system setting. The button in the header switches between system, light and dark.
+
+![The viewer with the Nimzo-Indian Defense selected](docs/viewer.png)
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `--output` | `output` | Folder with the notes. |
 | `--port` | `4174` | Port of the web server. |
+| `--source` | | Name of the source of the games, shown under About. |
+| `--source-url` | | Link for the source. |
+| `--source-note` | | One sentence about the games, shown under the source. |
 
 ```
 npm run view -- --port 8080
 ```
 
+Options in the address of the page:
+
+| Option | Description |
+| --- | --- |
+| `embed` | Show only the graph, without the header and the side panel. |
+| `legend=off` | Hide the color legend. |
+| `theme=light` or `theme=dark` | Use this theme instead of the system setting. |
+| `still` | Lay out the graph at once, without animation. |
+| `zoom=3` | Zoom in on the selected position. The number is relative to the whole graph. |
+| `#e4,c5,Nf3` | Select the position after these moves. |
+
+## Static website
+
+`npm run export` writes the viewer, its libraries and the data to one folder of static files. Put that folder on any static host, such as Cloudflare Workers, GitHub Pages or Netlify. It needs no server code.
+
+```
+npm run export -- --out site --source "Lichess broadcasts" --source-url https://database.lichess.org/#broadcasts
+```
+
+It takes the same `--output` and `--source` options as `npm run view`. The data file of 5,000 positions is about 2 MB, or about 400 KB compressed.
+
 ## License
 
-MIT. Opening names come from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). The chess pieces in `viewer/pieces` are by [Colin M.L. Burnett](https://commons.wikimedia.org/wiki/User:Cburnett) ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)).
+MIT. Opening names come from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). The chess pieces in `viewer/pieces` are by [Colin M.L. Burnett](https://commons.wikimedia.org/wiki/User:Cburnett) ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)). The viewer uses [chess.js](https://github.com/jhlywa/chess.js) (BSD 2-Clause) and [d3-force](https://d3js.org/d3-force) (ISC). `npm run export` copies their licenses next to them.
+
+The pictures in `docs/` show 425,573 over-the-board games from the [Lichess broadcast database](https://database.lichess.org/#broadcasts) (CC BY-SA 4.0), 2020 to 2026, where both players are rated 2000 or higher.

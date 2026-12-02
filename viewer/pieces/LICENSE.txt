@@ -1,0 +1,4 @@
+Chess pieces by Colin M.L. Burnett (https://commons.wikimedia.org/wiki/User:Cburnett)
+Licensed under Creative Commons Attribution-ShareAlike 3.0 (https://creativecommons.org/licenses/by-sa/3.0/)
+Source: https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces
+Changed: the width and height attributes were replaced by a viewBox so the pieces scale.

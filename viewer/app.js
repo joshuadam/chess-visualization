@@ -16,7 +16,20 @@ const percent = (n, total) => `${total ? Math.round((n / total) * 100) : 0}%`
 const keyOf = fen => fen.split(' ', 4).join(' ')
 const escape = text => text.replace(/[&<>"]/g, c => `&${{ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' }[c]};`)
 
-const data = await (await fetch('/api/graph')).json()
+const params = new URLSearchParams(location.search)
+if (params.has('embed')) document.body.classList.add('embed')
+if (params.get('legend') === 'off') document.body.classList.add('no-legend')
+
+const themes = ['system', 'light', 'dark']
+const themeIcons = {
+  system: '<rect x="2" y="2.5" width="12" height="8.5" rx="1.5"/><path d="M5.5 13.5h5M8 11v2.5"/>',
+  light: '<circle cx="8" cy="8" r="2.75"/><path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.06 1.06M11.54 11.54l1.06 1.06M3.4 12.6l1.06-1.06M11.54 4.46l1.06-1.06"/>',
+  dark: '<path d="M13.5 9.6A5.75 5.75 0 0 1 6.4 2.5a5.75 5.75 0 1 0 7.1 7.1Z"/>'
+}
+const systemDark = matchMedia('(prefers-color-scheme: dark)')
+let themeSetting = readThemeSetting()
+
+const data = await (await fetch('data/graph.json')).json()
 const nodes = data.nodes
 const edges = data.links.map(([source, target, games, san]) => ({ source: nodes[source], target: nodes[target], games, san }))
 const byKey = new Map()
@@ -40,14 +53,32 @@ for (const node of nodes) {
 const chess = new Chess()
 const state = { moves: [], node: nodes[0], path: [nodes[0]] }
 const board = createBoard($('board'), { onMove: move => play(move) })
-const graph = createGraph($('graph'), { nodes, edges }, { onPick: node => goTo(node.line), onHover: tooltip })
+const graph = createGraph($('graph'), { nodes, edges }, { onPick: node => goTo(node.line), onHover: tooltip, still: params.has('still') })
 
-$('summary').textContent = `${number(nodes.length)} positions · ${number(nodes[0].games)} games`
+$('summary').textContent = `${number(data.meta.positions)} positions · ${number(data.meta.games)} games`
+renderAbout()
+applyTheme()
 $('legend').innerHTML = Object.entries(families)
   .map(([letter, name]) => `<li><span class="dot" style="background: var(--eco-${letter.toLowerCase()})"></span><b>${letter}</b>${name}</li>`)
   .join('')
 
 $('fit').addEventListener('click', () => graph.fit())
+$('theme').addEventListener('click', () => {
+  themeSetting = themes[(themes.indexOf(themeSetting) + 1) % themes.length]
+  try {
+    if (themeSetting === 'system') localStorage.removeItem('theme')
+    else localStorage.setItem('theme', themeSetting)
+  } catch {}
+  applyTheme()
+})
+systemDark.addEventListener('change', () => {
+  if (themeSetting === 'system') applyTheme()
+})
+$('about-open').addEventListener('click', () => $('about').showModal())
+$('about-close').addEventListener('click', () => $('about').close())
+$('about').addEventListener('click', event => {
+  if (event.target === $('about')) $('about').close()
+})
 $('back').addEventListener('click', back)
 $('forward').addEventListener('click', forward)
 $('start').addEventListener('click', () => goTo([]))
@@ -86,6 +117,9 @@ addEventListener('keydown', event => {
 setupSearch()
 addEventListener('hashchange', fromHash)
 fromHash()
+const zoom = Number(params.get('zoom'))
+if (zoom > 0) graph.settled(() => graph.frame(state.node ?? state.path.at(-1), zoom))
+if (params.has('still')) graph.render()
 
 function fromHash() {
   const moves = decodeURIComponent(location.hash.slice(1)).split(',').filter(Boolean)
@@ -294,4 +328,43 @@ function setupSearch() {
   })
 
   input.addEventListener('blur', () => setTimeout(() => { results.hidden = true }, 100))
+}
+
+function readThemeSetting() {
+  const query = params.get('theme')
+  if (query === 'light' || query === 'dark') return query
+  try {
+    const stored = localStorage.getItem('theme')
+    return themes.includes(stored) ? stored : 'system'
+  } catch {
+    return 'system'
+  }
+}
+
+function applyTheme() {
+  const dark = themeSetting === 'dark' || (themeSetting === 'system' && systemDark.matches)
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  const name = themeSetting[0].toUpperCase() + themeSetting.slice(1)
+  $('theme').innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${themeIcons[themeSetting]}</svg>`
+  $('theme').title = `Theme: ${name}`
+  $('theme').setAttribute('aria-label', `Theme: ${name}`)
+  document.dispatchEvent(new Event('themechange'))
+}
+
+function renderAbout() {
+  const { meta } = data
+  const link = (url, text) => `<a href="${escape(url)}" target="_blank" rel="noopener">${escape(text)}</a>`
+  const source = meta.source ? (meta.sourceUrl ? link(meta.sourceUrl, meta.source) : escape(meta.source)) : 'your own PGN files'
+  $('about-body').innerHTML = `
+    <p>Every position from the first ${Math.ceil(meta.plies / 2)} moves of ${number(meta.games)} chess games, as one graph. Different move orders that reach the same position meet in one node. Node size is the number of games and color is the opening family.</p>
+    <p>Click a position to see its board, results and next moves, or play moves on the board yourself.</p>
+    <h3>Credits</h3>
+    <ul>
+      <li>Games from ${source}${meta.sourceNote ? `<span>${escape(meta.sourceNote)}</span>` : ''}</li>
+      <li>Opening names from ${link('https://github.com/lichess-org/chess-openings', 'lichess-org/chess-openings')}<span>CC0 1.0</span></li>
+      <li>Chess pieces by ${link('https://commons.wikimedia.org/wiki/User:Cburnett', 'Colin M.L. Burnett')}<span>${link('https://creativecommons.org/licenses/by-sa/3.0/', 'CC BY-SA 3.0')}</span></li>
+      <li>Built with ${link('https://github.com/jhlywa/chess.js', 'chess.js')} and ${link('https://d3js.org/d3-force', 'd3-force')}<span>BSD 2-Clause and ISC licenses</span></li>
+    </ul>
+    <h3>Source code</h3>
+    <p>${link('https://github.com/joshuadam/chess-visualization', 'joshuadam/chess-visualization')} on GitHub, MIT license. It can turn your own games from Chess.com or Lichess into the same graph, or into an Obsidian vault.</p>`
 }
