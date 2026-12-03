@@ -402,6 +402,17 @@ button { font: inherit; color: inherit; }
 .progress .meter { height: 4px; overflow: hidden; border-radius: 999px; background: var(--border-muted); }
 .progress .meter span { display: block; width: 0; height: 100%; background: var(--accent-emphasis); transition: width 200ms; }
 .progress.done .meter, .progress.failed .meter { display: none; }
+.progress-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pause { display: grid; place-items: center; width: 20px; height: 20px; margin: -2px -6px -2px 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--fg-muted); cursor: pointer; }
+.pause:hover { background: var(--btn-hover); color: var(--fg); }
+.pause svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.pause .play-icon { display: none; fill: currentColor; }
+.pause[aria-pressed="true"] .pause-icon { display: none; }
+.pause[aria-pressed="true"] .play-icon { display: inline; }
+.threads { display: flex; align-items: center; gap: 8px; }
+.threads input { flex: 1; min-width: 0; height: 14px; margin: 0; accent-color: var(--accent-emphasis); cursor: pointer; }
+.threads span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.progress.done .pause, .progress.done .threads, .progress.failed .pause, .progress.failed .threads { display: none; }
 .progress.failed { max-width: 320px; color: var(--q-blunder-fg); }
 
 .legend .waiting { display: none; }

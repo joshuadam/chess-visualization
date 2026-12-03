@@ -1,14 +1,26 @@
 // Runs Stockfish in Web Workers. Each worker is one single-threaded engine, so several positions are analyzed at the same time
-// without SharedArrayBuffer or special server headers.
+// without SharedArrayBuffer or special server headers. Every worker keeps one CPU thread fully busy, and a browser cannot
+// lower their priority, so the number of workers is how much of the computer Stockfish takes.
 
 export const MATE = 100000
 
-export function workerCount() {
-  return Math.max(1, Math.min(6, Math.floor((navigator.hardwareConcurrency || 2) / 2)))
+export function cpuThreads() {
+  return navigator.hardwareConcurrency || 2
 }
 
-export function createEngine(url, size = workerCount()) {
+// The most workers: one thread is always left for the page, and more than 16 only costs memory.
+export function maxWorkers() {
+  return Math.max(1, Math.min(16, cpuThreads() - 1))
+}
+
+// A quarter of the threads by default, so the computer stays usable.
+export function defaultWorkers() {
+  return Math.max(1, Math.min(maxWorkers(), Math.floor(cpuThreads() / 4)))
+}
+
+export function createEngine(url, initial = defaultWorkers()) {
   const queue = []
+  let size = initial
   const slots = Array.from({ length: size }, () => spawn())
   let failure = null
 
@@ -42,6 +54,18 @@ export function createEngine(url, size = workerCount()) {
     return slot
   }
 
+  // Stops idle workers above the size. A busy one stops when its position is done.
+  function retire() {
+    let extra = slots.filter(slot => !slot.dead).length - size
+    for (const slot of [...slots].reverse()) {
+      if (extra <= 0) return
+      if (slot.dead || slot.job) continue
+      slot.worker.terminate()
+      slots.splice(slots.indexOf(slot), 1)
+      extra--
+    }
+  }
+
   function read(slot, line) {
     if (line.startsWith('info ') && line.includes(' score ') && !line.includes('bound')) {
       const depth = /\bdepth (\d+)/.exec(line)
@@ -53,6 +77,7 @@ export function createEngine(url, size = workerCount()) {
       const best = line.split(' ')[1]
       slot.job = null
       job.resolve(result(job, slot.info, best === '(none)' ? null : best))
+      retire()
       dispatch()
     }
   }
@@ -66,9 +91,11 @@ export function createEngine(url, size = workerCount()) {
   }
 
   function dispatch() {
+    let busy = slots.filter(slot => slot.job).length
     for (const slot of slots) {
-      if (!queue.length) return
+      if (!queue.length || busy >= size) return
       if (!slot.ready || slot.dead || slot.job) continue
+      busy++
       const job = queue.shift()
       slot.job = job
       slot.info = null
@@ -78,7 +105,16 @@ export function createEngine(url, size = workerCount()) {
   }
 
   return {
-    size,
+    get size() {
+      return size
+    },
+    // Starts workers at once when the size grows. When it shrinks, the extra workers stop after their position.
+    resize(next) {
+      size = Math.max(1, next)
+      while (slots.filter(slot => !slot.dead).length < size) slots.push(spawn())
+      retire()
+      dispatch()
+    },
     analyze(fen, depth) {
       if (failure) return Promise.reject(failure)
       return new Promise((resolve, reject) => {

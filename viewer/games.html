@@ -71,8 +71,17 @@
       </div>
     </div>
     <div class="progress" id="progress" hidden>
-      <span id="progress-text"></span>
+      <div class="progress-head">
+        <span id="progress-text"></span>
+        <button class="pause" id="pause" type="button" aria-pressed="false" aria-label="Pause Stockfish" title="Pause Stockfish">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path class="pause-icon" d="M5.5 4v8M10.5 4v8"/><path class="play-icon" d="M5 3.5v9l7.5-4.5z"/></svg>
+        </button>
+      </div>
       <span class="meter"><span id="progress-bar"></span></span>
+      <label class="threads" title="How many processor threads Stockfish may use">
+        <input type="range" id="threads" min="1" max="1" step="1" aria-label="Stockfish threads">
+        <span id="threads-text"></span>
+      </label>
     </div>
     <ul class="legend" id="legend"></ul>
     <p class="hint">Scroll to zoom · drag to move · click a position</p>
