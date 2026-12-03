@@ -4,7 +4,7 @@ import { extname, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { gzipSync } from 'node:zlib'
 import { loadGraph, sourceOptions } from './graph.js'
-import { viewer, vendorFile } from './site.js'
+import { viewer, vendor, vendorFile, vendorLicense, vendorLicenseName } from './site.js'
 
 const { values } = parseArgs({
   options: {
@@ -22,7 +22,8 @@ const types = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain; charset=utf-8',
-  '.json': 'application/json; charset=utf-8'
+  '.json': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm'
 }
 
 const graph = await loadGraph(resolve(values.output), values)
@@ -31,18 +32,21 @@ if (!graph.nodes.length) {
   process.exit(1)
 }
 const body = gzipSync(JSON.stringify(graph))
+const openings = gzipSync(JSON.stringify(graph.openings))
+const licenses = new Map(Object.keys(vendor).map(name => [vendorLicenseName(name), vendorLicense(name)]))
 
 createServer(async (request, response) => {
   const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname)
   try {
-    if (path === '/data/graph.json') {
+    if (path === '/data/graph.json' || path === '/data/openings.json') {
       response.writeHead(200, { 'content-type': types['.json'], 'content-encoding': 'gzip' })
-      return response.end(body)
+      return response.end(path === '/data/graph.json' ? body : openings)
     }
-    const file = path.startsWith('/vendor/') ? vendorFile(path.slice(8)) : viewerFile(path === '/' ? '/index.html' : path)
+    const name = path.slice(8)
+    const file = path.startsWith('/vendor/') ? vendorFile(name) ?? licenses.get(name) : viewerFile(path === '/' ? '/index.html' : path)
     if (!file) return notFound(response)
     const data = await readFile(file)
-    response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' })
+    response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' })
     response.end(data)
   } catch {
     notFound(response)

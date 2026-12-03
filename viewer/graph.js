@@ -1,10 +1,30 @@
 import { forceSimulation, forceLink, forceManyBody, forceCollide, forceRadial } from 'd3-force'
 
-const families = ['A', 'B', 'C', 'D', 'E', '']
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+const families = { A: '--eco-a', B: '--eco-b', C: '--eco-c', D: '--eco-d', E: '--eco-e', '': '--eco-none' }
 
-export function createGraph(canvas, { nodes, edges }, { onPick, onHover, still = false }) {
+// nodes: positions, with games, depth, label, parent (the node it hangs from in the tree), out and in (edges).
+// edges: moves, with source, target and games.
+// colors maps a group name to a CSS color variable. nodeGroup and edgeGroup put a node or an edge in a group.
+// An edge without a group is drawn in the plain edge color. minRadius gives some groups a bigger smallest size on screen, in pixels.
+// radius gives the size of a node from its games and the games of the start position.
+export function createGraph(canvas, { nodes, edges }, options) {
+  const {
+    onPick,
+    onHover,
+    still = false,
+    colors = families,
+    nodeGroup = node => node.family,
+    edgeGroup = () => null,
+    edgeWidth = () => 1,
+    minRadius = {},
+    radius = (node, top) => 1.6 + 22 * Math.sqrt(node.games / top)
+  } = options
+  const groups = Object.keys(colors)
   const instant = still || reduced.matches
+  const listen = new AbortController()
+  const on = (target, type, handler, settings = {}) => target.addEventListener(type, handler, { ...settings, signal: listen.signal })
+  let destroyed = false
   const context = canvas.getContext('2d')
   const view = { x: 0, y: 0, k: 1 }
   const size = { width: 0, height: 0, ratio: 1 }
@@ -17,10 +37,8 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover, still =
   let touched = false
 
   const top = nodes[0].games
-  for (const node of nodes) node.r = 1.6 + 22 * Math.sqrt(node.games / top)
+  for (const node of nodes) node.r = radius(node, top)
   for (const edge of edges) edge.tree = edge.target.parent === edge.source
-  const treeEdges = edges.filter(edge => edge.tree)
-  const crossEdges = edges.filter(edge => !edge.tree)
   const rings = layout(nodes)
   nodes[0].fx = 0
   nodes[0].fy = 0
@@ -50,7 +68,8 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover, still =
     settled = null
     fit(false)
   }
-  new ResizeObserver(resize).observe(canvas)
+  const observer = new ResizeObserver(resize)
+  observer.observe(canvas)
 
   function resize() {
     const rect = canvas.getBoundingClientRect()
@@ -65,18 +84,18 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover, still =
     invalidate()
   }
 
-  document.addEventListener('themechange', () => {
+  on(document, 'themechange', () => {
     theme = readTheme()
     invalidate()
   })
 
-  canvas.addEventListener('pointerdown', event => {
+  on(canvas, 'pointerdown', event => {
     touched = true
     canvas.setPointerCapture(event.pointerId)
     press = { x: event.clientX, y: event.clientY, node: hit(event), view: { ...view }, moved: false }
   })
 
-  canvas.addEventListener('pointermove', event => {
+  on(canvas, 'pointermove', event => {
     if (!press) return hover(hit(event), event)
     const dx = event.clientX - press.x
     const dy = event.clientY - press.y
@@ -97,7 +116,7 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover, still =
     }
   })
 
-  canvas.addEventListener('pointerup', event => {
+  on(canvas, 'pointerup', event => {
     if (press && !press.moved && press.node) onPick(press.node)
     if (press?.moved && press.node && press.node !== nodes[0]) {
       press.node.fx = null
@@ -109,11 +128,11 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover, still =
     hover(hit(event), event)
   })
 
-  canvas.addEventListener('pointerleave', () => {
+  on(canvas, 'pointerleave', () => {
     if (!press) hover(null)
   })
 
-  canvas.addEventListener('wheel', event => {
+  on(canvas, 'wheel', event => {
     event.preventDefault()
     touched = true
     const [x, y] = toWorld(event)
@@ -136,7 +155,7 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover, still =
       muted: value('--fg-muted'),
       accent: value('--accent'),
       sans: value('--sans'),
-      colors: { A: value('--eco-a'), B: value('--eco-b'), C: value('--eco-c'), D: value('--eco-d'), E: value('--eco-e'), '': value('--eco-none') }
+      colors: Object.fromEntries(groups.map(group => [group, value(colors[group])]))
     }
   }
 
@@ -177,7 +196,7 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover, still =
   }
 
   function invalidate() {
-    if (pending) return
+    if (pending || destroyed) return
     pending = true
     requestAnimationFrame(draw)
   }
@@ -224,6 +243,7 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover, still =
 
   function draw(now) {
     pending = false
+    if (destroyed) return
     if (flight) {
       const t = Math.min(1, (now - flight.start) / 520)
       const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
@@ -242,29 +262,28 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover, still =
     context.fillRect(0, 0, width, height)
     context.setTransform(ratio * k, 0, 0, ratio * k, ratio * (width / 2 - view.x * k), ratio * (height / 2 - view.y * k))
 
-    context.globalAlpha = near ? 0.1 : 0.35
-    stroke(crossEdges, theme.edge, 1)
-    context.globalAlpha = near ? 0.3 : 1
-    stroke(treeEdges, theme.edge, 1)
-    context.globalAlpha = 1
+    drawEdges(near)
 
     const selected = focus.node
     if (selected) {
-      stroke(selected.in, theme.muted, 1.25)
-      stroke(selected.out, theme.accent, 1.5)
+      strokeEach(selected.in, theme.muted, 1.25)
+      strokeEach(selected.out, theme.accent, 1.5)
     }
-    stroke(focus.pathEdges, theme.fg, 2)
-    if (hovered) stroke([...hovered.out, ...hovered.in], theme.fg, 1.25)
+    strokeEach(focus.pathEdges, theme.fg, 2, false)
+    if (hovered) strokeEach([...hovered.out, ...hovered.in], theme.fg, 1.25)
 
-    for (const family of families) {
-      context.fillStyle = theme.colors[family]
+    const byGroup = new Map(groups.map(group => [group, []]))
+    for (const node of nodes) (byGroup.get(nodeGroup(node)) ?? byGroup.get(groups[0])).push(node)
+    for (const [group, list] of byGroup) {
+      const min = minRadius[group] ?? 1.2
+      context.fillStyle = theme.colors[group]
       if (near) {
         context.globalAlpha = 0.32
-        circles(node => node.family === family && !near.has(node))
+        circles(list.filter(node => !near.has(node)), min)
         context.globalAlpha = 1
-        circles(node => node.family === family && near.has(node))
+        circles(list.filter(node => near.has(node)), min)
       } else {
-        circles(node => node.family === family)
+        circles(list, min)
       }
     }
 
@@ -286,6 +305,34 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover, still =
     labels(near)
   }
 
+  function drawEdges(near) {
+    const plain = new Map()
+    const colored = new Map()
+    for (const edge of edges) {
+      const group = edgeGroup(edge)
+      const width = edgeWidth(edge)
+      const alpha = group == null ? (edge.tree ? (near ? 0.3 : 1) : (near ? 0.1 : 0.35)) : near ? 0.3 : 0.9
+      const color = group == null ? theme.edge : theme.colors[group]
+      const buckets = group == null ? plain : colored
+      const key = `${color} ${alpha} ${width}`
+      if (!buckets.has(key)) buckets.set(key, { color, alpha, width, list: [] })
+      buckets.get(key).list.push(edge)
+    }
+    for (const { color, alpha, width, list } of [...plain.values(), ...colored.values()]) {
+      context.globalAlpha = alpha
+      stroke(list, color, width)
+    }
+    context.globalAlpha = 1
+  }
+
+  // Draws each edge a little wider than usual: in its group color, or in color when it has no group or keepGroup is false.
+  function strokeEach(list, color, extra, keepGroup = true) {
+    for (const edge of list) {
+      const group = keepGroup ? edgeGroup(edge) : null
+      stroke([edge], group == null ? color : theme.colors[group], Math.max(edgeWidth(edge) + extra - 1, extra))
+    }
+  }
+
   function stroke(list, color, width) {
     context.strokeStyle = color
     context.lineWidth = width / view.k
@@ -297,11 +344,10 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover, still =
     context.stroke()
   }
 
-  function circles(test) {
-    const min = 1.2 / view.k
+  function circles(list, pixels) {
+    const min = pixels / view.k
     context.beginPath()
-    for (const node of nodes) {
-      if (!test(node)) continue
+    for (const node of list) {
       const r = Math.max(node.r, min)
       context.moveTo(node.x + r, node.y)
       context.arc(node.x, node.y, r, 0, Math.PI * 2)
@@ -354,6 +400,13 @@ export function createGraph(canvas, { nodes, edges }, { onPick, onHover, still =
     },
     render() {
       draw(performance.now())
+    },
+    refresh: invalidate,
+    destroy() {
+      destroyed = true
+      listen.abort()
+      observer.disconnect()
+      simulation.stop()
     },
     settled(callback) {
       if (settled) settled.push(callback)

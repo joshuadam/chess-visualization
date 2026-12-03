@@ -6,6 +6,7 @@ export function createBoard(element, { onMove }) {
   let flipped = false
   let picked = null
   let drag = null
+  let arrows = []
 
   element.addEventListener('pointerdown', event => {
     if (event.button !== 0) return
@@ -93,19 +94,60 @@ export function createBoard(element, { onMove }) {
         html.push(`<div class="${classes.join(' ')}" data-square="${square}">${inner}</div>`)
       }
     }
+    if (arrows.length) html.push(`<svg class="arrows" viewBox="0 0 8 8" aria-hidden="true">${arrows.map(drawArrow).join('')}</svg>`)
     element.innerHTML = html.join('')
   }
 
+  function center(square) {
+    const file = files.indexOf(square[0])
+    const rank = Number(square[1]) - 1
+    return [(flipped ? 7 - file : file) + 0.5, (flipped ? rank : 7 - rank) + 0.5]
+  }
+
+  function drawArrow({ from, to, kind = '' }) {
+    const [x1, y1] = center(from)
+    const [x2, y2] = center(to)
+    const length = Math.hypot(x2 - x1, y2 - y1)
+    const [ux, uy] = [(x2 - x1) / length, (y2 - y1) / length]
+    const [nx, ny] = [-uy, ux]
+    const shaft = 0.09
+    const head = 0.24
+    const tip = [x2 - ux * 0.08, y2 - uy * 0.08]
+    const base = [tip[0] - ux * 0.42, tip[1] - uy * 0.42]
+    const start = [x1 + ux * 0.18, y1 + uy * 0.18]
+    const points = [
+      [start[0] + nx * shaft, start[1] + ny * shaft],
+      [base[0] + nx * shaft, base[1] + ny * shaft],
+      [base[0] + nx * head, base[1] + ny * head],
+      tip,
+      [base[0] - nx * head, base[1] - ny * head],
+      [base[0] - nx * shaft, base[1] - ny * shaft],
+      [start[0] - nx * shaft, start[1] - ny * shaft]
+    ]
+    return `<polygon class="${kind}" points="${points.map(point => point.map(n => n.toFixed(3)).join(',')).join(' ')}"/>`
+  }
+
   return {
-    set(game, move) {
+    // arrows: [{ from, to, kind }], drawn over the board. kind is a class name for the color.
+    set(game, move, list = []) {
       chess = game
       last = move
       picked = null
+      arrows = list
       render()
+    },
+    arrows(list) {
+      if (JSON.stringify(list) === JSON.stringify(arrows)) return
+      arrows = list
+      if (chess) render()
     },
     flip() {
       flipped = !flipped
       render()
+    },
+    orient(color) {
+      flipped = color === 'b'
+      if (chess) render()
     }
   }
 }

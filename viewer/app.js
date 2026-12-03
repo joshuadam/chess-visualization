@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js'
 import { createGraph } from './graph.js'
 import { createBoard } from './board.js'
+import { $, number, percent, keyOf, escape, link, label, lineText, moveRows, setupTheme, setupDialog, placeTooltip, setupSearch, onKeys } from './ui.js'
 
 const families = {
   A: 'Flank openings',
@@ -10,24 +11,9 @@ const families = {
   E: 'Indian defences'
 }
 
-const $ = id => document.getElementById(id)
-const number = n => n.toLocaleString('en-US')
-const percent = (n, total) => `${total ? Math.round((n / total) * 100) : 0}%`
-const keyOf = fen => fen.split(' ', 4).join(' ')
-const escape = text => text.replace(/[&<>"]/g, c => `&${{ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' }[c]};`)
-
 const params = new URLSearchParams(location.search)
 if (params.has('embed')) document.body.classList.add('embed')
 if (params.get('legend') === 'off') document.body.classList.add('no-legend')
-
-const themes = ['system', 'light', 'dark']
-const themeIcons = {
-  system: '<rect x="2" y="2.5" width="12" height="8.5" rx="1.5"/><path d="M5.5 13.5h5M8 11v2.5"/>',
-  light: '<circle cx="8" cy="8" r="2.75"/><path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.06 1.06M11.54 11.54l1.06 1.06M3.4 12.6l1.06-1.06M11.54 4.46l1.06-1.06"/>',
-  dark: '<path d="M13.5 9.6A5.75 5.75 0 0 1 6.4 2.5a5.75 5.75 0 1 0 7.1 7.1Z"/>'
-}
-const systemDark = matchMedia('(prefers-color-scheme: dark)')
-let themeSetting = readThemeSetting()
 
 const data = await (await fetch('data/graph.json')).json()
 const nodes = data.nodes
@@ -53,32 +39,17 @@ for (const node of nodes) {
 const chess = new Chess()
 const state = { moves: [], node: nodes[0], path: [nodes[0]] }
 const board = createBoard($('board'), { onMove: move => play(move) })
+setupTheme($('theme'), params)
 const graph = createGraph($('graph'), { nodes, edges }, { onPick: node => goTo(node.line), onHover: tooltip, still: params.has('still') })
 
 $('summary').textContent = `${number(data.meta.positions)} positions · ${number(data.meta.games)} games`
 renderAbout()
-applyTheme()
 $('legend').innerHTML = Object.entries(families)
   .map(([letter, name]) => `<li><span class="dot" style="background: var(--eco-${letter.toLowerCase()})"></span><b>${letter}</b>${name}</li>`)
   .join('')
 
+setupDialog($('about'), $('about-open'), $('about-close'))
 $('fit').addEventListener('click', () => graph.fit())
-$('theme').addEventListener('click', () => {
-  themeSetting = themes[(themes.indexOf(themeSetting) + 1) % themes.length]
-  try {
-    if (themeSetting === 'system') localStorage.removeItem('theme')
-    else localStorage.setItem('theme', themeSetting)
-  } catch {}
-  applyTheme()
-})
-systemDark.addEventListener('change', () => {
-  if (themeSetting === 'system') applyTheme()
-})
-$('about-open').addEventListener('click', () => $('about').showModal())
-$('about-close').addEventListener('click', () => $('about').close())
-$('about').addEventListener('click', event => {
-  if (event.target === $('about')) $('about').close()
-})
 $('back').addEventListener('click', back)
 $('forward').addEventListener('click', forward)
 $('start').addEventListener('click', () => goTo([]))
@@ -104,17 +75,9 @@ for (const id of ['next', 'previous']) {
   list.addEventListener('pointerleave', () => graph.highlight(null))
 }
 
-addEventListener('keydown', event => {
-  if (event.target.closest('input, textarea') || event.ctrlKey || event.metaKey || event.altKey) return
-  if (event.key === 'ArrowLeft') back()
-  else if (event.key === 'ArrowRight') forward()
-  else if (event.key === 'Home') goTo([])
-  else if (event.key === 'f') board.flip()
-  else return
-  event.preventDefault()
-})
+onKeys({ ArrowLeft: back, ArrowRight: forward, Home: () => goTo([]), f: () => board.flip() })
 
-setupSearch()
+setupSearch($('search'), $('results'), { candidates: () => nodes.filter(node => node.named), choose: node => goTo(node.line) })
 addEventListener('hashchange', fromHash)
 fromHash()
 const zoom = Number(params.get('zoom'))
@@ -124,10 +87,6 @@ if (params.has('still')) graph.render()
 function fromHash() {
   const moves = decodeURIComponent(location.hash.slice(1)).split(',').filter(Boolean)
   if (moves.join() !== state.moves.join() || !moves.length) goTo(moves)
-}
-
-function label(depth, san) {
-  return depth % 2 ? `${(depth + 1) / 2}. ${san}` : `${depth / 2}… ${san}`
 }
 
 function goTo(moves) {
@@ -176,7 +135,7 @@ function update(moves) {
   state.node = byKey.get(keyOf(chess.fen())) ?? null
   state.path = path
   state.opening = opening
-  history.replaceState(null, '', moves.length ? `#${moves.join(',')}` : location.pathname)
+  history.replaceState(null, '', moves.length ? `#${moves.join(',')}` : location.pathname + location.search)
   graph.focus(state.node, path)
   render()
 }
@@ -192,19 +151,10 @@ function render() {
   $('status').textContent = node ? '' : 'Not in the graph'
   $('back').disabled = !state.moves.length
   $('forward').disabled = !node?.out.length
-  renderLine()
+  $('line').innerHTML = moveRows(state.moves, state.moves.length - 1) || '<li class="empty">Make a move on the board or click a position in the graph.</li>'
   renderResults(node)
   renderNext(node)
   renderPrevious(node)
-}
-
-function renderLine() {
-  const items = []
-  state.moves.forEach((san, i) => {
-    if (i % 2 === 0) items.push(`<li class="num">${i / 2 + 1}.</li>`)
-    items.push(`<li><button type="button" data-ply="${i + 1}" class="${i === state.moves.length - 1 ? 'current' : ''}">${escape(san)}</button></li>`)
-  })
-  $('line').innerHTML = items.join('') || '<li class="empty">Make a move on the board or click a position in the graph.</li>'
 }
 
 function renderResults(node) {
@@ -251,10 +201,6 @@ function renderPrevious(node) {
     : `<li class="empty">${node?.depth === 0 ? 'This is the starting position.' : 'No earlier position in the graph leads here.'}</li>`
 }
 
-function lineText(moves) {
-  return moves.map((san, i) => (i % 2 ? san : `${i / 2 + 1}. ${san}`)).join(' ')
-}
-
 function tooltip(node, event) {
   const tip = $('tooltip')
   if (!node || !event) {
@@ -265,99 +211,16 @@ function tooltip(node, event) {
   tip.innerHTML = `<div class="head"><b>${escape(node.label)}</b><span>${escape(node.opening || 'Starting position')}</span></div>
     <div>${escape(lineText(node.line)) || 'No moves yet'}</div>
     <div>${number(node.games)} games · White ${percent(node.white, total)} · Draw ${percent(node.draws, total)} · Black ${percent(node.black, total)}</div>`
-  tip.hidden = false
-  const x = Math.min(event.clientX + 14, innerWidth - tip.offsetWidth - 8)
-  const y = event.clientY + 16 + tip.offsetHeight > innerHeight ? event.clientY - tip.offsetHeight - 12 : event.clientY + 16
-  tip.style.left = `${x}px`
-  tip.style.top = `${y}px`
-}
-
-function setupSearch() {
-  const input = $('search')
-  const results = $('results')
-  const named = nodes.filter(node => node.named)
-  let matches = []
-  let active = 0
-
-  const show = () => {
-    results.innerHTML = matches.length
-      ? matches.map((node, i) => `<li data-index="${i}" class="${i === active ? 'active' : ''}">
-          <span class="name">${escape(node.opening)}</span><span class="pill">${escape(node.eco)}</span>
-          <span class="meta">${escape(lineText(node.line))} · ${number(node.games)} games</span>
-        </li>`).join('')
-      : '<li class="none">No opening with that name in the graph</li>'
-    results.hidden = false
-  }
-
-  const choose = node => {
-    input.value = ''
-    results.hidden = true
-    input.blur()
-    goTo(node.line)
-  }
-
-  input.addEventListener('input', () => {
-    const query = input.value.trim().toLowerCase()
-    if (!query) {
-      results.hidden = true
-      return
-    }
-    matches = named.filter(node => node.opening.toLowerCase().includes(query) || node.eco.toLowerCase() === query).slice(0, 10)
-    active = 0
-    show()
-  })
-
-  input.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
-      input.value = ''
-      results.hidden = true
-      input.blur()
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      if (!matches.length) return
-      active = (active + (event.key === 'ArrowDown' ? 1 : matches.length - 1)) % matches.length
-      show()
-    } else if (event.key === 'Enter' && matches[active]) {
-      choose(matches[active])
-    }
-  })
-
-  results.addEventListener('pointerdown', event => {
-    const row = event.target.closest('li[data-index]')
-    if (row) choose(matches[row.dataset.index])
-  })
-
-  input.addEventListener('blur', () => setTimeout(() => { results.hidden = true }, 100))
-}
-
-function readThemeSetting() {
-  const query = params.get('theme')
-  if (query === 'light' || query === 'dark') return query
-  try {
-    const stored = localStorage.getItem('theme')
-    return themes.includes(stored) ? stored : 'system'
-  } catch {
-    return 'system'
-  }
-}
-
-function applyTheme() {
-  const dark = themeSetting === 'dark' || (themeSetting === 'system' && systemDark.matches)
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-  const name = themeSetting[0].toUpperCase() + themeSetting.slice(1)
-  $('theme').innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${themeIcons[themeSetting]}</svg>`
-  $('theme').title = `Theme: ${name}`
-  $('theme').setAttribute('aria-label', `Theme: ${name}`)
-  document.dispatchEvent(new Event('themechange'))
+  placeTooltip(tip, event)
 }
 
 function renderAbout() {
   const { meta } = data
-  const link = (url, text) => `<a href="${escape(url)}" target="_blank" rel="noopener">${escape(text)}</a>`
   const source = meta.source ? (meta.sourceUrl ? link(meta.sourceUrl, meta.source) : escape(meta.source)) : 'your own PGN files'
   $('about-body').innerHTML = `
     <p>Every position from the first ${Math.ceil(meta.plies / 2)} moves of ${number(meta.games)} chess games, as one graph. Different move orders that reach the same position meet in one node. Node size is the number of games and color is the opening family.</p>
     <p>Click a position to see its board, results and next moves, or play moves on the board yourself.</p>
+    <p>To see your own games as a graph, with Stockfish judging every move, open <a href="games.html">Your games</a>.</p>
     <h3>Credits</h3>
     <ul>
       <li>Games from ${source}${meta.sourceNote ? `<span>${escape(meta.sourceNote)}</span>` : ''}</li>

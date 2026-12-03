@@ -89,6 +89,16 @@ Then open `http://127.0.0.1:4174`. The page reads the notes in `output/`, so run
 
 ![The viewer with the Nimzo-Indian Defense selected](docs/viewer.png)
 
+### Your games
+
+Click **Your games** in the header (`/games.html`) to make the graph from your own games, without the command line:
+
+- Enter your Lichess or Chess.com username, or drop a PGN file. Lichess sends your latest games at once. Chess.com keeps games per month, so the page reads the months newest first until it has enough games.
+- Every position from the first moves of your games is a node and every move is an edge. White and Black are separate graphs.
+- Stockfish 19 (the small, single-threaded WebAssembly build) checks every position in Web Workers and colors your moves: best, good, inaccuracy, mistake or blunder. A move is judged by how much it lowers your chance to win, with the thresholds Lichess uses. The graph shows up at once and fills with color while Stockfish works.
+- The board shows Stockfish's best move as an arrow. **Next moves** shows the judgement of each of your moves and the best move if you never played it. **Your most common mistakes** lists the mistakes you made most often; click one to go to the position before it.
+- The games and the evaluations stay in the browser, in IndexedDB, so a second visit is instant.
+
 | Option | Default | Description |
 | --- | --- | --- |
 | `--output` | `output` | Folder with the notes. |
@@ -120,10 +130,10 @@ Options in the address of the page:
 npm run export -- --out site --source "Lichess broadcasts" --source-url https://database.lichess.org/#broadcasts
 ```
 
-It takes the same `--output` and `--source` options as `npm run view`. The data file of 5,000 positions is about 2 MB, or about 400 KB compressed.
+It takes the same `--output` and `--source` options as `npm run view`. The data file of 5,000 positions is about 2 MB, or about 400 KB compressed. The export also writes `data/openings.json` (the opening names for Your games) and the Stockfish engine, `vendor/stockfish.js` and `vendor/stockfish.wasm` (1.8 MB).
 
 ## License
 
-MIT. Opening names come from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). The chess pieces in `viewer/pieces` are by [Colin M.L. Burnett](https://commons.wikimedia.org/wiki/User:Cburnett) ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)). The viewer uses [chess.js](https://github.com/jhlywa/chess.js) (BSD 2-Clause) and [d3-force](https://d3js.org/d3-force) (ISC). `npm run export` copies their licenses next to them.
+MIT. Opening names come from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). The chess pieces in `viewer/pieces` are by [Colin M.L. Burnett](https://commons.wikimedia.org/wiki/User:Cburnett) ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)). The viewer uses [chess.js](https://github.com/jhlywa/chess.js) (BSD 2-Clause) and [d3-force](https://d3js.org/d3-force) (ISC). Your games uses [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL 3.0), which runs as a separate program in a Web Worker. `npm run export` copies their licenses next to them.
 
 The pictures in `docs/` show 425,573 over-the-board games from the [Lichess broadcast database](https://database.lichess.org/#broadcasts) (CC BY-SA 4.0), 2020 to 2026, where both players are rated 2000 or higher.
