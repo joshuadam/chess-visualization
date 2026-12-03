@@ -5,6 +5,7 @@ import { keyOf, label } from './ui.js'
 // Nodes are positions and edges are moves:
 //   node: { index, key, fen, turn, games, yours, win, draw, loss, list (the games), out, in, parent, via, depth, line, label, eco, opening, named }
 //   edge: { index, source, target, san, uci, games, mine }
+// paths holds one { game, edges } per game: the edges it went through, in order.
 // games counts every game. yours counts the games where the player is to move in the position, and mine the games
 // where the player made the move, so a move with mine 0 was only ever played by the opponents.
 // parent and via (the edge from the parent) make a tree for the layout:
@@ -16,9 +17,12 @@ export function buildRepertoire(games, { color = null, plies, openings }) {
   const edges = []
   const byKey = new Map([[root.key, root]])
   const list = color ? games.filter(game => game.color === color) : games
+  const paths = []
 
   for (const game of list) {
     chess.reset()
+    const path = []
+    paths.push({ game, edges: path })
     let node = root
     const seen = new Set([root])
     count(root, game)
@@ -46,6 +50,7 @@ export function buildRepertoire(games, { color = null, plies, openings }) {
       }
       edge.games++
       if (node.turn === game.color) edge.mine++
+      path.push(edge)
       if (!seen.has(next)) {
         seen.add(next)
         count(next, game)
@@ -87,7 +92,7 @@ export function buildRepertoire(games, { color = null, plies, openings }) {
     node.in.sort((a, b) => b.games - a.games)
     node.list.sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`))
   }
-  return { color, nodes, edges, byKey, root, games: list }
+  return { color, nodes, edges, byKey, root, games: list, paths }
 }
 
 function createNode(fen, index) {

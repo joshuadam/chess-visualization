@@ -69,7 +69,6 @@
         <button type="button" id="side-white" data-side="white" aria-pressed="false">White <span id="count-white"></span></button>
         <button type="button" id="side-black" data-side="black" aria-pressed="false">Black <span id="count-black"></span></button>
       </div>
-      <button class="btn btn-sm" id="fit" type="button">Fit</button>
     </div>
     <div class="progress" id="progress" hidden>
       <span id="progress-text"></span>
@@ -115,8 +114,20 @@
 
     <section class="box">
       <header class="box-head">
+        <h2>Your moves</h2>
+        <span class="caption" id="stats-caption"></span>
+      </header>
+      <div class="box-body" id="stats-body"></div>
+    </section>
+
+    <section class="box">
+      <header class="box-head">
         <h2>Your most common mistakes</h2>
-        <span class="caption" id="mistakes-caption"></span>
+        <div class="toggles" role="group" aria-label="Show in the list">
+          <button type="button" class="q-inaccuracy" data-quality="inaccuracy" aria-pressed="true" aria-label="Inaccuracies">?!</button>
+          <button type="button" class="q-mistake" data-quality="mistake" aria-pressed="true" aria-label="Mistakes">?</button>
+          <button type="button" class="q-blunder" data-quality="blunder" aria-pressed="true" aria-label="Blunders">??</button>
+        </div>
       </header>
       <ul class="rows mistakes" id="mistakes"></ul>
       <div class="box-foot" id="mistakes-foot" hidden><button class="btn btn-sm" id="mistakes-more" type="button"></button></div>

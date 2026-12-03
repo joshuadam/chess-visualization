@@ -481,6 +481,26 @@ i.dot { display: inline-block; flex: none; width: 8px; height: 8px; margin-right
 .mistakes .count { grid-area: count; }
 .mistakes .detail { grid-area: detail; overflow: hidden; color: var(--fg-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .mistakes .detail .q-text { font-weight: 500; }
+
+.facts.stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; row-gap: 6px; }
+.stats-note { margin-top: 12px; font-size: 12px; }
+
+.toggles { display: flex; gap: 4px; }
+.toggles button {
+  min-width: 30px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--q);
+  border-radius: 999px;
+  background: none;
+  color: var(--q-fg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.toggles button:hover { background: var(--btn-hover); }
+.toggles button[aria-pressed="false"] { border-color: var(--border); color: var(--fg-muted); opacity: 0.6; }
 .box-foot { padding: 8px 16px; border-top: 1px solid var(--border-muted); }
 
 .bar .win { background: var(--result-win); }

@@ -25,6 +25,7 @@ const colorOf = { both: null, white: 'w', black: 'b' }
 const titles = { both: 'White and Black', white: 'White', black: 'Black' }
 const defaults = { plies: 20, depth: 16 }
 const firstMistakes = 8
+const plural = { inaccuracy: 'inaccuracies', mistake: 'mistakes', blunder: 'blunders' }
 const firstGames = 6
 
 const params = new URLSearchParams(location.search)
@@ -37,7 +38,7 @@ const [openings, evals] = await Promise.all([
 const chess = new Chess()
 const board = createBoard($('board'), { onMove: move => play(move) })
 const preview = { board: createBoard($('preview-board'), { onMove: () => {} }), edge: null }
-const state = { session: null, trees: null, side: 'white', tree: null, graph: null, moves: [], node: null, path: [], opening: null, lineEdges: [], allMistakes: false, mistakes: [] }
+const state = { session: null, trees: null, side: 'white', tree: null, graph: null, moves: [], node: null, path: [], opening: null, lineEdges: [], allMistakes: false, mistakes: [], shown: new Set(Object.keys(plural)) }
 const analysis = { engine: null, queue: [], running: 0, total: 0, done: 0, generation: 0, depth: defaults.depth, failed: null, unsaved: new Map(), saveTimer: 0 }
 const importer = { tab: 'lichess', controller: null, files: [] }
 let liveTimer = 0
@@ -46,7 +47,6 @@ renderAbout()
 renderLegend()
 setupImport()
 setupDialog($('about'), $('about-open'), $('about-close'))
-$('fit').addEventListener('click', () => state.graph?.fit())
 $('back').addEventListener('click', back)
 $('forward').addEventListener('click', forward)
 $('start').addEventListener('click', () => goTo([]))
@@ -77,6 +77,15 @@ $('mistakes').addEventListener('pointerover', event => {
   if (row && event.pointerType !== 'touch') showPreview(state.mistakes[row.dataset.index], row)
 })
 $('mistakes').addEventListener('pointerleave', hidePreview)
+for (const button of document.querySelectorAll('[data-quality]')) {
+  button.addEventListener('click', () => {
+    const quality = button.dataset.quality
+    if (!state.shown.delete(quality)) state.shown.add(quality)
+    state.allMistakes = false
+    hidePreview()
+    renderMistakes()
+  })
+}
 document.querySelector('.side').addEventListener('scroll', hidePreview)
 addEventListener('scroll', hidePreview, { passive: true })
 $('mistakes-more').addEventListener('click', () => {
@@ -438,6 +447,7 @@ function renderLive() {
   renderEval()
   renderLine()
   renderNext(state.node)
+  renderStats()
   renderMistakes()
 }
 
@@ -520,15 +530,69 @@ function describe(edge, judgement) {
   return parts.join(' · ')
 }
 
+// How your moves in the first moves of your games split into best, good, inaccuracies, mistakes and blunders,
+// counted once for every game, and how many games have a mistake or a blunder.
+function renderStats() {
+  const counts = Object.fromEntries(Object.keys(qualities).map(quality => [quality, 0]))
+  let waiting = 0
+  let withMistake = 0
+  let withBlunder = 0
+  for (const { game, edges } of state.tree.paths) {
+    let worst = 0
+    for (const edge of edges) {
+      if (edge.source.turn !== game.color) continue
+      const judgement = judged(edge)
+      if (!judgement) {
+        waiting++
+        continue
+      }
+      counts[judgement.quality]++
+      worst = Math.max(worst, severity[judgement.quality])
+    }
+    if (worst >= severity.mistake) withMistake++
+    if (worst >= severity.blunder) withBlunder++
+  }
+  const total = Object.values(counts).reduce((sum, count) => sum + count, 0)
+  const games = state.tree.paths.length
+  $('stats-caption').textContent = `first ${state.session.settings.plies / 2} moves`
+  if (!total) {
+    $('stats-body').innerHTML = `<p class="note">${analysis.failed ? 'Stockfish is not available, so your moves are not judged.' : 'Stockfish is still checking your moves…'}</p>`
+    return
+  }
+  const side = state.side === 'both' ? '' : ` as ${titles[state.side]}`
+  $('stats-body').innerHTML = `<div class="bar">${Object.entries(qualities).map(([quality, name]) =>
+      `<span style="width: ${(counts[quality] / total) * 100}%; background: var(--q-${quality})" title="${name} · ${number(counts[quality])} ${counts[quality] === 1 ? 'move' : 'moves'}"></span>`).join('')}</div>
+    <ul class="facts stats">${Object.entries(qualities).map(([quality, name]) =>
+      `<li title="${number(counts[quality])} of ${number(total)} moves"><i style="background: var(--q-${quality})"></i>${name} <b>${percent(counts[quality], total)}</b></li>`).join('')}</ul>
+    <p class="note stats-note">${waiting
+      ? `Stockfish has judged ${number(total)} of ${number(total + waiting)} of your moves so far.`
+      : `A blunder in the opening of <b>${percent(withBlunder, games)}</b> of your games${side}, a mistake or worse in <b>${percent(withMistake, games)}</b>.`}</p>`
+}
+
 function renderMistakes() {
   const tree = state.tree
   const mine = tree.edges.filter(edge => edge.mine)
   const waiting = mine.filter(edge => !judged(edge)).length
-  state.mistakes = mine
-    .filter(edge => severity[edge.judged?.quality] > 0)
+  const all = mine.filter(edge => severity[edge.judged?.quality] > 0)
+  state.mistakes = all
+    .filter(edge => state.shown.has(edge.judged.quality))
     .sort((a, b) => b.mine - a.mine || severity[b.judged.quality] - severity[a.judged.quality] || b.judged.drop - a.judged.drop)
   const list = state.allMistakes ? state.mistakes : state.mistakes.slice(0, firstMistakes)
-  $('mistakes-caption').textContent = state.mistakes.length ? `${number(state.mistakes.length)} ${state.side === 'both' ? 'in all games' : `as ${titles[state.side]}`}` : ''
+  for (const button of document.querySelectorAll('[data-quality]')) {
+    const quality = button.dataset.quality
+    const name = plural[quality][0].toUpperCase() + plural[quality].slice(1)
+    button.setAttribute('aria-pressed', String(state.shown.has(quality)))
+    button.title = `${name}: ${number(all.filter(edge => edge.judged.quality === quality).length)}`
+  }
+  const shown = Object.keys(plural).filter(quality => state.shown.has(quality)).map(quality => plural[quality])
+  const none = shown.length > 1 ? `${shown.slice(0, -1).join(', ')} or ${shown.at(-1)}` : shown[0]
+  const empty = analysis.failed
+    ? 'Stockfish is not available, so your moves are not judged.'
+    : waiting
+      ? 'Stockfish is still checking your moves…'
+      : !shown.length
+        ? 'Turn on ?!, ? or ?? above to list your moves.'
+        : `No ${none} in your first ${state.session.settings.plies / 2} moves${state.side === 'both' ? '' : ` as ${titles[state.side]}`}.`
   $('mistakes').innerHTML = list.length
     ? list.map((edge, i) => {
         const { quality, pawns } = edge.judged
@@ -540,7 +604,7 @@ function renderMistakes() {
           <span class="detail"><span class="q-text q-${quality}">${qualities[quality]}</span> · −${pawns.toFixed(1)}${best ? ` · best ${escape(label(edge.source.depth + 1, sanOf(edge.source.fen, best)))}` : ''}</span>
         </li>`
       }).join('')
-    : `<li class="empty">${analysis.failed ? 'Stockfish is not available, so your moves are not judged.' : waiting ? 'Stockfish is still checking your moves…' : `No inaccuracies, mistakes or blunders in your first ${state.session.settings.plies / 2} moves as ${titles[state.side]}.`}</li>`
+    : `<li class="empty">${empty}</li>`
   $('mistakes-foot').hidden = state.mistakes.length <= firstMistakes
   $('mistakes-more').textContent = state.allMistakes ? 'Show fewer' : `Show all ${number(state.mistakes.length)}`
 }
@@ -826,7 +890,7 @@ function message(text, error = false) {
 
 function renderAbout() {
   $('about-body').innerHTML = `
-    <p>Your own games as one graph. Every position from the first moves of your games is a node and every move is an edge. Move orders that reach the same position meet in one node. Node size is the number of games. Both shows all your games together. White and Black show only the games where you had that color.</p>
+    <p>Your own games as one graph. Every position from the first moves of your games is a node and every move is an edge. Move orders that reach the same position meet in one node. Node size is the number of games. Your moves sums up how your own moves in these first moves were judged. Both shows all your games together. White and Black show only the games where you had that color.</p>
     <p>Stockfish checks every position and judges each of your moves by how much it lowers your chance to win, the way Lichess does. Only your own moves are judged: your opponents’ moves stay gray. Best is Stockfish’s own first choice. Good loses less than 5% chance to win, an inaccuracy 5 to 10%, a mistake 10 to 15% and a blunder more than 15%.</p>
     <p>Everything runs in your browser. Your games come straight from Lichess or Chess.com, and Stockfish runs on your computer. Your games are not stored: reloading the page clears them. Only Stockfish’s evaluations are kept in this browser, so positions you analyzed before come back at once.</p>
     <h3>Credits</h3>
