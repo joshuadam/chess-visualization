@@ -374,7 +374,6 @@ button { font: inherit; color: inherit; }
 .btn-primary:hover { background: color-mix(in srgb, var(--accent-emphasis) 88%, #000000); }
 .btn-primary:active { background: color-mix(in srgb, var(--accent-emphasis) 80%, #000000); }
 .btn-primary:disabled { background: var(--accent-emphasis); color: #ffffff; opacity: 0.5; }
-.btn-danger-text { color: var(--q-blunder-fg); }
 
 .stage-tools { z-index: 2; }
 .segmented { display: inline-flex; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--btn-bg); box-shadow: var(--shadow-sm); }

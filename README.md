@@ -97,7 +97,7 @@ Click **Your games** in the header (`/games.html`) to make the graph from your o
 - Every position from the first moves of your games is a node and every move is an edge. White and Black are separate graphs.
 - Stockfish 19 (the small, single-threaded WebAssembly build) checks every position in Web Workers and colors your moves: best, good, inaccuracy, mistake or blunder. A move is judged by how much it lowers your chance to win, with the thresholds Lichess uses. The graph shows up at once and fills with color while Stockfish works.
 - The board shows Stockfish's best move as an arrow. **Next moves** shows the judgement of each of your moves and the best move if you never played it. **Your most common mistakes** lists the mistakes you made most often; click one to go to the position before it.
-- The games and the evaluations stay in the browser, in IndexedDB, so a second visit is instant.
+- The imported games are not stored, so a reload starts empty. The evaluations stay in the browser, in IndexedDB, so positions analyzed before come back at once.
 
 | Option | Default | Description |
 | --- | --- | --- |

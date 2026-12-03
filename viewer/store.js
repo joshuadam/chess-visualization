@@ -1,50 +1,21 @@
-// Keeps the imported games and the Stockfish evaluations in IndexedDB, in this browser only.
-// Every function fails quietly: without storage the page still works, it only forgets on reload.
+// Keeps the Stockfish evaluations in IndexedDB, in this browser only, so positions are not analyzed twice.
+// The imported games are not stored: a reload starts empty. Every function fails quietly: without storage the page still works.
 
 let database = null
 
 function open() {
   database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open('chess-visualization', 1)
+    const request = indexedDB.open('chess-visualization', 2)
     request.onupgradeneeded = () => {
-      request.result.createObjectStore('sessions')
-      request.result.createObjectStore('evals')
+      const db = request.result
+      if (!db.objectStoreNames.contains('evals')) db.createObjectStore('evals')
+      // Version 1 also kept the imported games.
+      if (db.objectStoreNames.contains('sessions')) db.deleteObjectStore('sessions')
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
   return database
-}
-
-async function transaction(name, mode, work) {
-  const db = await open()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(name, mode)
-    const result = work(tx.objectStore(name))
-    tx.oncomplete = () => resolve(result?.result)
-    tx.onerror = () => reject(tx.error)
-    tx.onabort = () => reject(tx.error)
-  })
-}
-
-export async function loadSession() {
-  try {
-    return (await transaction('sessions', 'readonly', store => store.get('current'))) ?? null
-  } catch {
-    return null
-  }
-}
-
-export async function saveSession(session) {
-  try {
-    await transaction('sessions', 'readwrite', store => store.put(session, 'current'))
-  } catch {}
-}
-
-export async function clearSession() {
-  try {
-    await transaction('sessions', 'readwrite', store => store.delete('current'))
-  } catch {}
 }
 
 export async function loadEvals() {
@@ -68,8 +39,14 @@ export async function loadEvals() {
 
 export async function saveEvals(entries) {
   try {
-    await transaction('evals', 'readwrite', store => {
+    const db = await open()
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('evals', 'readwrite')
+      const store = tx.objectStore('evals')
       for (const [key, value] of entries) store.put(value, key)
+      tx.oncomplete = resolve
+      tx.onerror = () => reject(tx.error)
+      tx.onabort = () => reject(tx.error)
     })
   } catch {}
 }

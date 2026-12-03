@@ -27,17 +27,16 @@ const firstGames = 6
 
 const params = new URLSearchParams(location.search)
 setupTheme($('theme'), params)
-const [openings, evals, saved] = await Promise.all([
+const [openings, evals] = await Promise.all([
   fetch('data/openings.json').then(response => (response.ok ? response.json() : {})).catch(() => ({})),
-  store.loadEvals(),
-  store.loadSession()
+  store.loadEvals()
 ])
 
 const chess = new Chess()
 const board = createBoard($('board'), { onMove: move => play(move) })
 const state = { session: null, trees: null, side: 'white', tree: null, graph: null, moves: [], node: null, path: [], opening: null, lineEdges: [], allMistakes: false, mistakes: [] }
 const analysis = { engine: null, queue: [], running: 0, total: 0, done: 0, generation: 0, depth: defaults.depth, failed: null, unsaved: new Map(), saveTimer: 0 }
-const importer = { tab: 'lichess', controller: null, files: [], clearArmed: false }
+const importer = { tab: 'lichess', controller: null, files: [] }
 let liveTimer = 0
 
 renderAbout()
@@ -85,12 +84,9 @@ addEventListener('hashchange', () => {
   else if (moves.join() !== state.moves.join()) goTo(moves)
 })
 
-if (saved?.games?.length) {
-  start(saved, readHash())
-} else {
-  showEmpty('start')
-  openImport()
-}
+// The imported games live in this page only, so every visit starts with the import dialog.
+showEmpty('start')
+openImport()
 
 // Sessions and sides
 
@@ -143,24 +139,6 @@ function showSide(side, moves = []) {
   board.orient(colorOf[side])
   sortQueue()
   goTo(moves)
-}
-
-function reset() {
-  state.session = null
-  state.trees = null
-  state.tree = null
-  state.graph?.destroy()
-  state.graph = null
-  clearCanvas()
-  analysis.queue = []
-  analysis.total = 0
-  analysis.done = 0
-  analysis.generation++
-  document.body.classList.add('no-games')
-  $('summary').textContent = ''
-  showEmpty('start')
-  renderProgress()
-  history.replaceState(null, '', location.pathname + location.search)
 }
 
 function showEmpty(kind) {
@@ -662,19 +640,8 @@ function setupImport() {
     clearTimeout(pasteTimer)
     pasteTimer = setTimeout(detectPlayer, 300)
   })
-  $('clear').addEventListener('click', async () => {
-    if (!importer.clearArmed) {
-      importer.clearArmed = true
-      $('clear').textContent = 'Click again to remove them'
-      return
-    }
-    await store.clearSession()
-    $('import').close()
-    reset()
-  })
-  $('apply').addEventListener('click', async () => {
+  $('apply').addEventListener('click', () => {
     const session = { ...state.session, settings: readSettings() }
-    await store.saveSession(session)
     $('import').close()
     start(session, { side: state.side, moves: state.moves })
   })
@@ -692,10 +659,7 @@ function prepareImport() {
   $('depth').value = String(settings.depth)
   $('keep-label').hidden = !state.session
   $('keep').checked = false
-  $('clear').hidden = !state.session
   $('apply').hidden = !state.session
-  $('clear').textContent = 'Remove imported games'
-  importer.clearArmed = false
   setTab(importer.tab)
 }
 
@@ -773,7 +737,6 @@ async function runImport() {
     }
     const keep = $('keep').checked && state.session
     const session = { games: mergeGames(keep ? state.session.games : [], games), settings: readSettings(), imported: new Date().toISOString() }
-    await store.saveSession(session)
     $('import').close()
     start(session)
   } catch (error) {
@@ -791,7 +754,7 @@ function readSettings() {
 function setBusy(busy) {
   $('import-submit').disabled = busy
   $('import-cancel').textContent = busy ? 'Stop' : 'Cancel'
-  for (const element of $('import-form').querySelectorAll('input, select, textarea, [data-tab], #apply, #clear')) element.disabled = busy
+  for (const element of $('import-form').querySelectorAll('input, select, textarea, [data-tab], #apply')) element.disabled = busy
 }
 
 function message(text, error = false) {
@@ -803,7 +766,7 @@ function renderAbout() {
   $('about-body').innerHTML = `
     <p>Your own games as one graph. Every position from the first moves of your games is a node and every move is an edge. Move orders that reach the same position meet in one node. Node size is the number of games. White and Black are separate graphs.</p>
     <p>Stockfish checks every position and judges each of your moves by how much it lowers your chance to win, the way Lichess does. Best is Stockfish’s own first choice. Good loses less than 5% chance to win, an inaccuracy 5 to 10%, a mistake 10 to 15% and a blunder more than 15%.</p>
-    <p>Everything runs in your browser. Your games come straight from Lichess or Chess.com, and Stockfish runs on your computer. The games and the evaluations are kept in this browser only, so the page shows them again on your next visit.</p>
+    <p>Everything runs in your browser. Your games come straight from Lichess or Chess.com, and Stockfish runs on your computer. Your games are not stored: reloading the page clears them. Only Stockfish’s evaluations are kept in this browser, so positions you analyzed before come back at once.</p>
     <h3>Credits</h3>
     <ul>
       <li>${link('https://github.com/nmrugg/stockfish.js', 'Stockfish.js')}, ${link('https://stockfishchess.org', 'Stockfish')} 19 with a small network, in WebAssembly<span>${link('vendor/stockfish.LICENSE.txt', 'GPL 3.0')}. The source code is at ${link('https://github.com/nmrugg/stockfish.js', 'nmrugg/stockfish.js')}.</span></li>
