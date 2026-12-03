@@ -50,7 +50,7 @@ function grow(array, size) {
 
 const createNode = (key, hash, sample, ply, clock) => ({ key, hash, sample, ply, clock, games: 0, results: [0, 0, 0, 0], moves: new Map() })
 
-export function buildTree({ count, plies, moves, results, names }, { minGames, maxNotes }) {
+export function buildTree({ count, plies, moves, results, names }, { minGames, maxPositions }) {
   const positions = new Positions(count)
   const root = createNode(positionKey(startFen), positions.hash(0), 0, 0, 0)
   const nodes = new Map([[root.hash, root]])
@@ -83,7 +83,7 @@ export function buildTree({ count, plies, moves, results, names }, { minGames, m
       next.push(g)
     }
 
-    const threshold = cutoff(nodes, tallies, slots.size, minGames, maxNotes)
+    const threshold = cutoff(nodes, tallies, slots.size, minGames, maxPositions)
     const found = new Array(slots.size)
     for (let slot = 0; slot < slots.size; slot++) {
       let node = nodes.get(hashes[slot])
@@ -118,7 +118,7 @@ export function buildTree({ count, plies, moves, results, names }, { minGames, m
     console.log(`ply ${ply + 1}: ${nodes.size.toLocaleString('en-US')} positions`)
   }
 
-  const order = select(root, nodes, maxNotes)
+  const order = select(root, nodes, maxPositions)
   for (const node of order) {
     node.fen = node === root ? startFen : `${node.key} ${node.clock} ${Math.floor(node.ply / 2) + 1}`
     if (node !== root && !node.via) node.path = Array.from({ length: node.ply }, (_, i) => names[moves[node.sample * plies + i]])
@@ -126,18 +126,18 @@ export function buildTree({ count, plies, moves, results, names }, { minGames, m
   return order
 }
 
-function cutoff(nodes, tallies, size, minGames, maxNotes) {
-  if (nodes.size + size <= maxNotes) return minGames
+function cutoff(nodes, tallies, size, minGames, maxPositions) {
+  if (nodes.size + size <= maxPositions) return minGames
   const counts = new Float64Array(nodes.size + size)
   let i = 0
   for (const node of nodes.values()) counts[i++] = node.games
   for (let slot = 0; slot < size; slot++) counts[i++] = tallies[slot * 5]
   counts.sort()
-  return Math.max(minGames, counts[counts.length - maxNotes])
+  return Math.max(minGames, counts[counts.length - maxPositions])
 }
 
-function select(root, nodes, maxNotes) {
-  const allowed = new Set([...nodes.values()].sort((a, b) => b.games - a.games).slice(0, maxNotes))
+function select(root, nodes, maxPositions) {
+  const allowed = new Set([...nodes.values()].sort((a, b) => b.games - a.games).slice(0, maxPositions))
   allowed.add(root)
   root.parent = null
   const order = [root]

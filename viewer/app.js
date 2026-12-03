@@ -229,6 +229,6 @@ function renderAbout() {
       <li>Built with ${link('https://github.com/jhlywa/chess.js', 'chess.js')} and ${link('https://d3js.org/d3-force', 'd3-force')}<span>BSD 2-Clause and ISC licenses</span></li>
     </ul>
     <h3>Source code</h3>
-    <p>${link('https://github.com/joshuadam/chess-visualization', 'joshuadam/chess-visualization')} on GitHub, MIT license. It can turn your own games from Chess.com or Lichess into the same graph, or into an Obsidian vault.</p>
+    <p>${link('https://github.com/joshuadam/chess-visualization', 'joshuadam/chess-visualization')} on GitHub, MIT license.</p>
     <p>This is an independent project. It is not affiliated with or endorsed by Lichess or Chess.com.</p>`
 }

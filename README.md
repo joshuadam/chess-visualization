@@ -2,82 +2,11 @@
 
 ![425,573 master games as one graph of opening positions](docs/graph.png)
 
-Turn a pile of chess games into an [Obsidian](https://obsidian.md) vault. Every position from the openings becomes a note. Each note has its FEN, a board, statistics and a link to every position that was played next. Open the vault's graph view to see the whole opening landscape of your games, or of master chess. You can also explore it in the browser, or publish it as a static website.
+See chess openings as a graph. Every position from the first moves of the games is a node and every move is an edge. Different move orders that reach the same position meet in one node.
 
-## Usage
+**[chess-visualization.joshuadam.com](https://chess-visualization.joshuadam.com)** shows 425,573 over-the-board games where both players are rated 2000 or higher. **[Your games](https://chess-visualization.joshuadam.com/games)** makes the same graph from your own Lichess or Chess.com games, and Stockfish judges your moves right in your browser.
 
-Requires Node.js 18 or newer.
-
-```
-npm install
-npm start
-```
-
-1. Put one or more `.pgn` files in `input/`.
-2. Run `npm start`.
-3. In Obsidian, choose **Open folder as vault** and select `output/`.
-4. Open the graph view.
-
-## Getting games
-
-- **Chess.com**: open your game archive (`https://www.chess.com/games/archive`), select games and click download. Or download one month at a time from `https://api.chess.com/pub/player/<username>/games/<year>/<month>/pgn`.
-- **Lichess**: open `https://lichess.org/api/games/user/<username>` in your browser to download all your games.
-- **Master games**: any PGN database works. The [Lichess broadcast database](https://database.lichess.org/#broadcasts) has over a million games from official over-the-board tournaments under a license that allows you to publish what you make from it (CC BY-SA 4.0). Big databases load faster when the games are cut to their first moves.
-
-Variant games (Chess960, From Position and similar) are skipped.
-
-## Options
-
-```
-npm start -- --plies 20 --min-games 2 --max-notes 5000
-```
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `--plies` | `20` | How deep to go, in half-moves. 20 plies = 10 moves. |
-| `--min-games` | `2` | Skip positions that occur in fewer games. |
-| `--max-notes` | `5000` | Keep only the most played positions. Obsidian's graph view gets slow above about 20,000 notes. |
-| `--input` | `input` | Folder with `.pgn` files. |
-| `--output` | `output` | Folder for the vault. Notes in it are replaced on every run. |
-
-Big databases work too. 1.4 million games take about 30 seconds and 400 MB of memory.
-
-## Output
-
-One note is one position. The file name is the position's FEN without the move counters, with `/` replaced by `-`:
-
-```
-output/
-  rnbqkbnr-pppppppp-8-8-8-8-PPPPPPPP-RNBQKBNR w KQkq -.md
-  rnbqkbnr-pppppppp-8-8-4P3-8-PPPP1PPP-RNBQKBNR b KQkq -.md
-  ...
-```
-
-Every game is followed for `--plies` half-moves. The game count of a position is the number of games that reached it, by any move order. Different move orders that reach the same position lead to the same note, so the graph shows where move orders meet. A position can be popular even when every move order that leads to it is rare. Such a note has no previous positions.
-
-A note contains:
-
-- the FEN, game count and results as properties
-- the opening name and ECO code, from the [Lichess opening list](https://github.com/lichess-org/chess-openings)
-- a board diagram, a move order that reaches the position and a link to the Lichess analysis board
-- **Next positions**: every move played from the position, linking to the position it leads to
-- **Previous positions**: every position that leads here, with the move that was played
-
-The starting position and every named opening have an alias, so you can search for "Starting position" or "Sicilian Defense: Najdorf Variation" in the quick switcher.
-
-Obsidian treats file names without regard to case. If two FENs differ only in case, the less played one gets ` (2)` at the end of its name.
-
-On the first run, the vault gets a graph view setting with arrows and one color per opening family: A flank openings, B semi-open games, C open games and the French, D closed games, E Indian defences.
-
-## Viewer
-
-You can also explore the vault in the browser, without Obsidian:
-
-```
-npm run view
-```
-
-Then open `http://127.0.0.1:4174`. The page reads the notes in `output/`, so run `npm start` first.
+## The website
 
 - The graph starts from the starting position in the middle and fans out move by move. Node size is the number of games, color is the opening family.
 - Click a position to see its board, results, next moves and the positions that lead to it. The path from the start is drawn in the graph.
@@ -91,7 +20,7 @@ Then open `http://127.0.0.1:4174`. The page reads the notes in `output/`, so run
 
 ### Your games
 
-Click **Your games** in the header (`/games.html`) to make the graph from your own games, without the command line:
+Click **Your games** in the header to make the graph from your own games:
 
 - Enter your Lichess or Chess.com username, or drop a PGN file. Lichess sends your latest games at once. Chess.com keeps games per month, so the page reads the months newest first until it has enough games. When Chess.com asks to slow down (429), the page waits 2, 5 and 10 seconds and tries again. If the site still refuses, or blocks the request, the error offers to import the games read so far and opens the PGN file tab with the download help.
 - Every position from the first moves of your games is a node and every move is an edge. **Both**, the default, shows all your games in one graph. **White** and **Black** show only the games where you had that color. Only your own moves are judged; your opponents' moves stay gray.
@@ -99,19 +28,7 @@ Click **Your games** in the header (`/games.html`) to make the graph from your o
 - The board shows Stockfish's best move as a green arrow, and your inaccuracies, mistakes and blunders from that position as arrows in their colors. **Next moves** shows the judgement of each of your moves and the best move if you never played it. **Your moves** shows how your moves in the first moves of your games split into best, good, inaccuracy, mistake and blunder, and in how many games you made a mistake or a blunder. **Your most common mistakes** lists the mistakes you made most often; the ?!, ? and ?? buttons show or hide inaccuracies, mistakes and blunders. Point at one to see the position with both arrows; click it to go there.
 - The imported games are not stored, so a reload starts empty. The evaluations stay in the browser, in IndexedDB, so positions analyzed before come back at once.
 
-| Option | Default | Description |
-| --- | --- | --- |
-| `--output` | `output` | Folder with the notes. |
-| `--port` | `4174` | Port of the web server. |
-| `--source` | | Name of the source of the games, shown under About. |
-| `--source-url` | | Link for the source. |
-| `--source-note` | | One sentence about the games, shown under the source. |
-
-```
-npm run view -- --port 8080
-```
-
-Options in the address of the page:
+### Options in the address
 
 | Option | Description |
 | --- | --- |
@@ -122,9 +39,65 @@ Options in the address of the page:
 | `zoom=3` | Zoom in on the selected position. The number is relative to the whole graph. |
 | `#e4,c5,Nf3` | Select the position after these moves. |
 
+For example `https://chess-visualization.joshuadam.com/?embed&theme=dark#e4,c5`.
+
+## Make a graph from PGN files
+
+The command line makes the big graph from any number of games, for example a master database. Requires Node.js 18 or newer.
+
+```
+npm install
+npm start
+npm run view
+```
+
+1. Put one or more `.pgn` files in `input/`.
+2. Run `npm start`. It writes the graph to `output/graph.json`.
+3. Run `npm run view` and open `http://127.0.0.1:4174`.
+
+### Getting games
+
+- **Master games**: any PGN database works. The [Lichess broadcast database](https://database.lichess.org/#broadcasts) has over a million games from official over-the-board tournaments under a license that allows you to publish what you make from it (CC BY-SA 4.0). Big databases load faster when the games are cut to their first moves.
+- **Chess.com**: open your game archive (`https://www.chess.com/games/archive`), select games and click download. Or download one month at a time from `https://api.chess.com/pub/player/<username>/games/<year>/<month>/pgn`.
+- **Lichess**: open `https://lichess.org/api/games/user/<username>` in your browser to download all your games.
+
+Variant games (Chess960, From Position and similar) are skipped.
+
+### Options
+
+```
+npm start -- --plies 20 --min-games 2 --max-positions 5000
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--plies` | `20` | How deep to go, in half-moves. 20 plies = 10 moves. |
+| `--min-games` | `2` | Skip positions that occur in fewer games. |
+| `--max-positions` | `5000` | Keep only the most played positions. The website uses 5,000. |
+| `--input` | `input` | Folder with `.pgn` files. |
+| `--output` | `output` | Folder for `graph.json`. It is replaced on every run. |
+
+Big databases work too. 1.4 million games take about 30 seconds and 400 MB of memory.
+
+Every game is followed for `--plies` half-moves. The game count of a position is the number of games that reached it, by any move order. A position can be popular even when every move order that leads to it is rare. Then the graph has no path of moves to it from the starting position. Opening names and ECO codes come from the [Lichess opening list](https://github.com/lichess-org/chess-openings).
+
+`npm run view` takes these options:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--output` | `output` | Folder with `graph.json`. |
+| `--port` | `4174` | Port of the web server. |
+| `--source` | | Name of the source of the games, shown under About. |
+| `--source-url` | | Link for the source. |
+| `--source-note` | | One sentence about the games, shown under the source. |
+
+```
+npm run view -- --port 8080
+```
+
 ## Static website
 
-`npm run export` writes the viewer, its libraries and the data to one folder of static files. Put that folder on any static host, such as Cloudflare Workers, GitHub Pages or Netlify. It needs no server code.
+`npm run export` writes the viewer, Your games, their libraries and the data to one folder of static files. Put that folder on any static host, such as Cloudflare Workers, GitHub Pages or Netlify. It needs no server code. [chess-visualization.joshuadam.com](https://chess-visualization.joshuadam.com) is made this way.
 
 ```
 npm run export -- --out site --source "Lichess broadcasts" --source-url https://database.lichess.org/#broadcasts

@@ -14,8 +14,8 @@ const { values } = parseArgs({
 
 const out = resolve(values.out)
 const graph = await loadGraph(resolve(values.output), values)
-if (!graph.nodes.length) {
-  console.log(`No notes found in ${resolve(values.output)}. Run npm start first.`)
+if (!graph?.nodes.length) {
+  console.log(`No graph found in ${resolve(values.output)}. Run npm start first.`)
   process.exit(1)
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "chess-visualization",
   "version": "1.0.0",
-  "description": "Turn chess games into an Obsidian vault of opening positions",
+  "description": "See chess openings as a graph of positions, from master games or your own",
   "type": "module",
   "main": "src/index.js",
   "scripts": {
