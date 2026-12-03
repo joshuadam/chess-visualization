@@ -38,7 +38,7 @@ const [openings, evals] = await Promise.all([
 const chess = new Chess()
 const board = createBoard($('board'), { onMove: move => play(move) })
 const preview = { board: createBoard($('preview-board'), { onMove: () => {} }), edge: null }
-const state = { session: null, trees: null, side: 'white', tree: null, graph: null, moves: [], node: null, path: [], opening: null, lineEdges: [], allMistakes: false, mistakes: [], shown: new Set(Object.keys(plural)) }
+const state = { session: null, trees: null, side: 'white', tree: null, graph: null, moves: [], node: null, path: [], opening: null, lineEdges: [], allMistakes: false, mistakes: [], shown: new Set(Object.keys(plural)), hideOnce: false }
 const analysis = { engine: null, queue: [], running: 0, total: 0, done: 0, generation: 0, depth: defaults.depth, failed: null, unsaved: new Map(), saveTimer: 0, threads: defaultWorkers(), paused: false }
 const importer = { tab: 'lichess', controller: null, files: [] }
 let liveTimer = 0
@@ -47,6 +47,10 @@ renderAbout()
 renderLegend()
 setupImport()
 setupThreads()
+$('hide-once').addEventListener('change', () => {
+  state.hideOnce = $('hide-once').checked
+  state.graph?.setVisible(visibleTest())
+})
 setupDialog($('about'), $('about-open'), $('about-close'))
 $('back').addEventListener('click', back)
 $('forward').addEventListener('click', forward)
@@ -154,8 +158,11 @@ function showSide(side, moves = []) {
       edgeGroup,
       radius: node => 2 + 22 * Math.sqrt(node.games / scale),
       edgeWidth: edge => 1 + 2.5 * Math.sqrt(edge.games / scale),
-      minRadius: { inaccuracy: 2.5, mistake: 3.5, blunder: 4 }
+      minRadius: { inaccuracy: 2.5, mistake: 3.5, blunder: 4 },
+      visible: visibleTest()
     })
+    const once = tree.nodes.filter(node => node.games === 1).length
+    $('hide-once-label').title = `Hides ${number(once)} of ${number(tree.nodes.length)} positions in the graph. The side panel still shows them.`
   } else {
     showEmpty('side')
   }
@@ -178,6 +185,11 @@ function showEmpty(kind) {
     action.textContent = 'Show all your games'
     action.dataset.side = 'both'
   }
+}
+
+// Positions from only one game are hidden from the graph drawing when the box is checked. Only the drawing changes.
+function visibleTest() {
+  return state.hideOnce ? node => node.games > 1 : null
 }
 
 function clearCanvas() {

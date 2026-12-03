@@ -383,11 +383,24 @@ button { font: inherit; color: inherit; }
 .segmented button[aria-pressed="true"] { background: var(--canvas); color: var(--fg); font-weight: 600; }
 .segmented button span { margin-left: 2px; color: var(--fg-muted); font-weight: 400; }
 
+.stage-corner { position: absolute; top: 16px; right: 16px; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.graph-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--fg-muted);
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+.graph-option:hover { color: var(--fg); }
+.graph-option input { margin: 0; accent-color: var(--accent-emphasis); cursor: pointer; }
+.no-games .graph-option { display: none; }
 .progress {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -593,7 +606,7 @@ i.dot { display: inline-block; flex: none; width: 8px; height: 8px; margin-right
 
 @media (max-width: 760px) {
   .summary { display: none; }
-  .progress { top: 56px; left: 16px; right: auto; }
+  .stage-corner { top: 56px; left: 16px; right: auto; align-items: flex-start; }
 }
 
 @media (max-width: 560px) {

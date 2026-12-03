@@ -8,6 +8,8 @@ const families = { A: '--eco-a', B: '--eco-b', C: '--eco-c', D: '--eco-d', E: '-
 // colors maps a group name to a CSS color variable. nodeGroup and edgeGroup put a node or an edge in a group.
 // An edge without a group is drawn in the plain edge color. minRadius gives some groups a bigger smallest size on screen, in pixels.
 // radius gives the size of a node from its games and the games of the start position.
+// visible, when given, hides the nodes it returns false for, and their edges. Only the drawing changes: the layout keeps them,
+// and the start, the selected position, the line to it and a highlighted node are always drawn.
 export function createGraph(canvas, { nodes, edges }, options) {
   const {
     onPick,
@@ -18,7 +20,8 @@ export function createGraph(canvas, { nodes, edges }, options) {
     edgeGroup = () => null,
     edgeWidth = () => 1,
     minRadius = {},
-    radius = (node, top) => 1.6 + 22 * Math.sqrt(node.games / top)
+    radius = (node, top) => 1.6 + 22 * Math.sqrt(node.games / top),
+    visible = null
   } = options
   const groups = Object.keys(colors)
   const instant = still || reduced.matches
@@ -35,6 +38,12 @@ export function createGraph(canvas, { nodes, edges }, options) {
   let press = null
   let pending = false
   let touched = false
+  // shown is null when every node is drawn. drawn is what the last frame drew, for hit testing.
+  let shown = null
+  let shownNodes = nodes
+  let shownEdges = edges
+  let drawn = nodes
+  setVisible(visible)
 
   const top = nodes[0].games
   for (const node of nodes) node.r = radius(node, top)
@@ -176,7 +185,7 @@ export function createGraph(canvas, { nodes, edges }, options) {
     const slack = 5 / view.k
     let best = null
     let distance = Infinity
-    for (const node of nodes) {
+    for (const node of drawn) {
       const d = Math.hypot(node.x - x, node.y - y)
       if (d < Math.max(node.r, 2 / view.k) + slack && d - node.r < distance) {
         best = node
@@ -201,6 +210,21 @@ export function createGraph(canvas, { nodes, edges }, options) {
     requestAnimationFrame(draw)
   }
 
+  function setVisible(test) {
+    if (test) {
+      shownNodes = nodes.filter((node, i) => i === 0 || test(node))
+      shown = new Set(shownNodes)
+      shownEdges = edges.filter(edge => shown.has(edge.source) && shown.has(edge.target))
+    } else {
+      shown = null
+      shownNodes = nodes
+      shownEdges = edges
+    }
+    drawn = shownNodes
+    if (hovered && shown && !shown.has(hovered)) hover(null)
+    invalidate()
+  }
+
   function fit(animate = true) {
     move(bounds(), animate)
   }
@@ -210,7 +234,7 @@ export function createGraph(canvas, { nodes, edges }, options) {
     let minY = Infinity
     let maxX = -Infinity
     let maxY = -Infinity
-    for (const node of nodes) {
+    for (const node of shownNodes) {
       minX = Math.min(minX, node.x - node.r)
       minY = Math.min(minY, node.y - node.r)
       maxX = Math.max(maxX, node.x + node.r)
@@ -256,24 +280,36 @@ export function createGraph(canvas, { nodes, edges }, options) {
 
     const { width, height, ratio } = size
     const { k } = view
-    const near = hovered ? new Set([hovered, ...hovered.out.map(edge => edge.target), ...hovered.in.map(edge => edge.source)]) : null
+    // Hidden nodes that are drawn anyway: the selected one, the line to it and the highlighted one.
+    const extra = shown ? [...new Set([focus.node, hovered, ...focus.path])].filter(node => node && !shown.has(node)) : []
+    const isShown = node => !shown || shown.has(node) || extra.includes(node)
+    const showsEdge = edge => isShown(edge.source) && isShown(edge.target)
+    let drawnEdges = shownEdges
+    drawn = shownNodes
+    if (extra.length) {
+      drawn = [...shownNodes, ...extra]
+      const more = new Set(extra.flatMap(node => [...node.in, ...node.out]).filter(showsEdge))
+      drawnEdges = [...shownEdges, ...more]
+    }
+    const near = hovered ? new Set([hovered, ...hovered.out.map(edge => edge.target), ...hovered.in.map(edge => edge.source)].filter(isShown)) : null
+    const only = list => (shown ? [...list].filter(showsEdge) : list)
     context.setTransform(ratio, 0, 0, ratio, 0, 0)
     context.fillStyle = theme.canvas
     context.fillRect(0, 0, width, height)
     context.setTransform(ratio * k, 0, 0, ratio * k, ratio * (width / 2 - view.x * k), ratio * (height / 2 - view.y * k))
 
-    drawEdges(near)
+    drawEdges(near, drawnEdges)
 
     const selected = focus.node
     if (selected) {
-      strokeEach(selected.in, theme.muted, 1.25)
-      strokeEach(selected.out, theme.accent, 1.5)
+      strokeEach(only(selected.in), theme.muted, 1.25)
+      strokeEach(only(selected.out), theme.accent, 1.5)
     }
     strokeEach(focus.pathEdges, theme.fg, 2, false)
-    if (hovered) strokeEach([...hovered.out, ...hovered.in], theme.fg, 1.25)
+    if (hovered) strokeEach(only([...hovered.out, ...hovered.in]), theme.fg, 1.25)
 
     const byGroup = new Map(groups.map(group => [group, []]))
-    for (const node of nodes) (byGroup.get(nodeGroup(node)) ?? byGroup.get(groups[0])).push(node)
+    for (const node of drawn) (byGroup.get(nodeGroup(node)) ?? byGroup.get(groups[0])).push(node)
     for (const [group, list] of byGroup) {
       const min = minRadius[group] ?? 1.2
       context.fillStyle = theme.colors[group]
@@ -302,13 +338,13 @@ export function createGraph(canvas, { nodes, edges }, options) {
       context.stroke()
     }
 
-    labels(near)
+    labels(near, isShown)
   }
 
-  function drawEdges(near) {
+  function drawEdges(near, list) {
     const plain = new Map()
     const colored = new Map()
-    for (const edge of edges) {
+    for (const edge of list) {
       const group = edgeGroup(edge)
       const width = edgeWidth(edge)
       const alpha = group == null ? (edge.tree ? (near ? 0.3 : 1) : (near ? 0.1 : 0.35)) : near ? 0.3 : 0.9
@@ -355,7 +391,7 @@ export function createGraph(canvas, { nodes, edges }, options) {
     context.fill()
   }
 
-  function labels(near) {
+  function labels(near, isShown) {
     const { width, height, ratio } = size
     context.setTransform(ratio, 0, 0, ratio, 0, 0)
     context.font = `12px ${theme.sans}`
@@ -363,10 +399,10 @@ export function createGraph(canvas, { nodes, edges }, options) {
     context.textBaseline = 'top'
     context.lineJoin = 'round'
     const important = new Set([focus.node, hovered, ...focus.path].filter(Boolean))
-    if (focus.node) for (const edge of focus.node.out) important.add(edge.target)
+    if (focus.node) for (const edge of focus.node.out) if (isShown(edge.target)) important.add(edge.target)
     if (near) for (const node of near) important.add(node)
     const list = [...important]
-    for (const node of nodes) {
+    for (const node of drawn) {
       if (list.length > 400) break
       if (node.r * view.k >= 7 && !important.has(node)) list.push(node)
     }
@@ -402,6 +438,7 @@ export function createGraph(canvas, { nodes, edges }, options) {
       draw(performance.now())
     },
     refresh: invalidate,
+    setVisible,
     destroy() {
       destroyed = true
       listen.abort()
