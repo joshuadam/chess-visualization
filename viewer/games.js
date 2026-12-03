@@ -128,7 +128,7 @@ function start(session, { side = null, moves = [] } = {}) {
   document.body.classList.remove('no-games')
   for (const side of sides) $(`count-${side}`).textContent = number(state.trees[side].games.length)
   const names = [...new Set(session.games.map(game => game.player))]
-  $('summary').textContent = `${names.slice(0, 2).join(', ')}${names.length > 2 ? ` and ${names.length - 2} more` : ''} · ${number(session.games.length)} games`
+  $('summary').textContent = `${names.slice(0, 2).join(', ')}${names.length > 2 ? ` and ${names.length - 2} more` : ''} · ${number(session.games.length)} ${session.games.length === 1 ? 'game' : 'games'}`
   showSide(side && state.trees[side].games.length ? side : 'both', moves)
   analyze()
 }
@@ -871,16 +871,20 @@ function detectPlayer() {
     : 'One file or many. Each game needs its White and Black tags.'
 }
 
-async function runImport() {
+// partial, when given, holds games Chess.com sent before it stopped answering: { text, count, names }.
+async function runImport(partial = null) {
   if (importer.controller) return
   const controller = new AbortController()
   importer.controller = controller
   setBusy(true)
+  let names = []
   try {
     let text
-    let names
     const tab = importer.tab
-    if (tab === 'file') {
+    if (partial) {
+      text = partial.text
+      names = partial.names
+    } else if (tab === 'file') {
       text = [...importer.files.map(file => file.text), $('paste').value].join('\n\n')
       names = [$('player').value]
       if (!text.trim()) throw new Error('Choose a PGN file or paste your games first.')
@@ -891,8 +895,8 @@ async function runImport() {
       if (!username) throw new Error('Enter your username.')
       if (!chosen.length) throw new Error('Choose at least one time control.')
       const options = { max: Number($('max').value), speeds: chosen, signal: controller.signal, onProgress: message }
-      text = tab === 'lichess' ? await fetchLichess(username, options) : await fetchChessCom(username, options)
       names = [username]
+      text = tab === 'lichess' ? await fetchLichess(username, options) : await fetchChessCom(username, options)
     }
     message('Reading the games…')
     const parsed = parsePgn(text)
@@ -907,11 +911,21 @@ async function runImport() {
     $('import').close()
     start(session)
   } catch (error) {
-    message(error.name === 'AbortError' ? 'Stopped.' : error.message, error.name !== 'AbortError')
+    if (error.name === 'AbortError') return message('Stopped.')
+    const actions = []
+    if (error.partial) actions.push({ label: error.partial.count === 1 ? 'Import the game read so far' : `Import the ${number(error.partial.count)} games read so far`, run: () => runImport({ ...error.partial, names }) })
+    if (error.file) actions.push({ label: 'Import a PGN file instead', run: showFileHelp })
+    message(error.message, true, actions)
   } finally {
     importer.controller = null
     setBusy(false)
   }
+}
+
+// The PGN file tab, with the explanation of how to download your games open.
+function showFileHelp() {
+  setTab('file')
+  document.querySelector('.howto').open = true
 }
 
 function readSettings() {
@@ -924,9 +938,22 @@ function setBusy(busy) {
   for (const element of $('import-form').querySelectorAll('input, select, textarea, [data-tab], #apply')) element.disabled = busy
 }
 
-function message(text, error = false) {
-  $('import-message').textContent = text
-  $('import-message').classList.toggle('error', error)
+// actions: buttons under the message, as [{ label, run }].
+function message(text, error = false, actions = []) {
+  const box = $('import-message')
+  box.textContent = text
+  box.classList.toggle('error', error)
+  if (!actions.length) return
+  const row = document.createElement('span')
+  row.className = 'message-actions'
+  for (const { label, run } of actions) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = label
+    button.addEventListener('click', run)
+    row.append(button)
+  }
+  box.append(row)
 }
 
 function renderAbout() {

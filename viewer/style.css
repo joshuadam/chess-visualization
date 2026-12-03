@@ -593,6 +593,9 @@ i.dot { display: inline-block; flex: none; width: 8px; height: 8px; margin-right
 .check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .message { min-height: 20px; margin: 0; color: var(--fg-muted); font-size: 13px; }
 .message.error { color: var(--q-blunder-fg); }
+.message-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; }
+.message-actions button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.message-actions button:hover { text-decoration: underline; }
 .dialog-foot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); background: var(--canvas-subtle); }
 .dialog-foot .spacer { flex: 1; }
 
