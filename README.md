@@ -136,4 +136,6 @@ It takes the same `--output` and `--source` options as `npm run view`. The data 
 
 MIT. Opening names come from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). The chess pieces in `viewer/pieces` are by [Colin M.L. Burnett](https://commons.wikimedia.org/wiki/User:Cburnett) ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)). The viewer uses [chess.js](https://github.com/jhlywa/chess.js) (BSD 2-Clause) and [d3-force](https://d3js.org/d3-force) (ISC). Your games uses [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL 3.0), which runs as a separate program in a Web Worker. `npm run export` copies their licenses next to them.
 
+This is an independent project. It is not affiliated with or endorsed by Lichess or Chess.com. Your games reads games through their public APIs.
+
 The pictures in `docs/` show 425,573 over-the-board games from the [Lichess broadcast database](https://database.lichess.org/#broadcasts) (CC BY-SA 4.0), 2020 to 2026, where both players are rated 2000 or higher.
