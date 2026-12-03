@@ -19,8 +19,10 @@ const colors = {
   mistake: '--q-mistake',
   blunder: '--q-blunder'
 }
-const colorOf = { white: 'w', black: 'b' }
-const titles = { white: 'White', black: 'Black' }
+// Both holds all games. White and Black hold only the games where the player had that color.
+const sides = ['both', 'white', 'black']
+const colorOf = { both: null, white: 'w', black: 'b' }
+const titles = { both: 'White and Black', white: 'White', black: 'Black' }
 const defaults = { plies: 20, depth: 16 }
 const firstMistakes = 8
 const firstGames = 6
@@ -34,6 +36,7 @@ const [openings, evals] = await Promise.all([
 
 const chess = new Chess()
 const board = createBoard($('board'), { onMove: move => play(move) })
+const preview = { board: createBoard($('preview-board'), { onMove: () => {} }), edge: null }
 const state = { session: null, trees: null, side: 'white', tree: null, graph: null, moves: [], node: null, path: [], opening: null, lineEdges: [], allMistakes: false, mistakes: [] }
 const analysis = { engine: null, queue: [], running: 0, total: 0, done: 0, generation: 0, depth: defaults.depth, failed: null, unsaved: new Map(), saveTimer: 0 }
 const importer = { tab: 'lichess', controller: null, files: [] }
@@ -62,7 +65,20 @@ setupList('next', row => (row.dataset.best ? null : state.node?.out[row.dataset.
   else play(state.node.out[row.dataset.index].san)
 })
 setupList('previous', row => state.node?.in[row.dataset.index]?.source, row => goTo(state.node.in[row.dataset.index].source.line))
-setupList('mistakes', row => state.mistakes[row.dataset.index]?.target, row => goTo(state.mistakes[row.dataset.index].source.line))
+setupList('mistakes', row => state.mistakes[row.dataset.index]?.target, row => {
+  const edge = state.mistakes[row.dataset.index]
+  hidePreview()
+  // In Both, look at a mistake from the side that made it.
+  if (state.side === 'both') board.orient(edge.source.turn)
+  goTo(edge.source.line)
+})
+$('mistakes').addEventListener('pointerover', event => {
+  const row = event.target.closest('li[data-index]')
+  if (row && event.pointerType !== 'touch') showPreview(state.mistakes[row.dataset.index], row)
+})
+$('mistakes').addEventListener('pointerleave', hidePreview)
+document.querySelector('.side').addEventListener('scroll', hidePreview)
+addEventListener('scroll', hidePreview, { passive: true })
 $('mistakes-more').addEventListener('click', () => {
   state.allMistakes = !state.allMistakes
   renderMistakes()
@@ -94,16 +110,12 @@ function start(session, { side = null, moves = [] } = {}) {
   state.session = session
   const { plies, depth } = session.settings
   analysis.depth = depth
-  state.trees = {
-    white: buildRepertoire(session.games, { color: 'w', plies, openings }),
-    black: buildRepertoire(session.games, { color: 'b', plies, openings })
-  }
+  state.trees = Object.fromEntries(sides.map(side => [side, buildRepertoire(session.games, { color: colorOf[side], plies, openings })]))
   document.body.classList.remove('no-games')
-  for (const name of ['white', 'black']) $(`count-${name}`).textContent = number(state.trees[name].games.length)
+  for (const side of sides) $(`count-${side}`).textContent = number(state.trees[side].games.length)
   const names = [...new Set(session.games.map(game => game.player))]
   $('summary').textContent = `${names.slice(0, 2).join(', ')}${names.length > 2 ? ` and ${names.length - 2} more` : ''} · ${number(session.games.length)} games`
-  const fallback = state.trees.white.games.length >= state.trees.black.games.length ? 'white' : 'black'
-  showSide(side && state.trees[side].games.length ? side : fallback, moves)
+  showSide(side && state.trees[side].games.length ? side : 'both', moves)
   analyze()
 }
 
@@ -115,6 +127,7 @@ function showSide(side, moves = []) {
   state.graph?.destroy()
   state.graph = null
   $('tooltip').hidden = true
+  hidePreview()
   clearCanvas()
   const tree = state.tree
   if (tree.games.length) {
@@ -136,7 +149,7 @@ function showSide(side, moves = []) {
   } else {
     showEmpty('side')
   }
-  board.orient(colorOf[side])
+  board.orient(colorOf[side] ?? 'w')
   sortQueue()
   goTo(moves)
 }
@@ -150,11 +163,10 @@ function showEmpty(kind) {
     $('empty-text').textContent = 'Import your games from Lichess, Chess.com or a PGN file. Every position you reached becomes a node and every move an edge. Stockfish judges your moves, right in your browser.'
     action.textContent = 'Import games'
   } else if (kind === 'side') {
-    const other = state.side === 'white' ? 'black' : 'white'
     $('empty-title').textContent = `No games as ${titles[state.side]}`
     $('empty-text').textContent = `None of the imported games has you playing ${titles[state.side]}.`
-    action.textContent = `Show your games as ${titles[other]}`
-    action.dataset.side = other
+    action.textContent = 'Show all your games'
+    action.dataset.side = 'both'
   }
 }
 
@@ -181,7 +193,7 @@ function knownMoves(tree, moves) {
 
 function readHash() {
   const [first = '', rest = ''] = decodeURIComponent(location.hash.slice(1)).split('/')
-  const side = first === 'white' || first === 'black' ? first : null
+  const side = sides.includes(first) ? first : null
   return { side, moves: (side ? rest : first).split(',').filter(Boolean) }
 }
 
@@ -238,7 +250,7 @@ function isDone(key) {
 // The positions of the side on screen first, then the most played, then the earliest.
 function sortQueue() {
   const color = colorOf[state.side]
-  analysis.queue.sort((a, b) => b.colors.has(color) - a.colors.has(color) || b.games - a.games || a.ply - b.ply)
+  analysis.queue.sort((a, b) => (color ? b.colors.has(color) - a.colors.has(color) : 0) || b.games - a.games || a.ply - b.ply)
 }
 
 // Moves the positions around the selected one to the front of the queue.
@@ -429,9 +441,20 @@ function renderLive() {
   renderMistakes()
 }
 
+// Your inaccuracies, mistakes and blunders from this position in their colors, and Stockfish's best move on top.
 function arrows() {
+  const list = []
+  for (const edge of state.node?.out ?? []) {
+    const judgement = edge.mine ? judged(edge) : null
+    if (judgement && severity[judgement.quality]) list.push(arrow(edge.uci, judgement.quality))
+  }
   const best = evals.get(keyOf(chess.fen()))?.best
-  return best ? [{ from: best.slice(0, 2), to: best.slice(2, 4), kind: 'best' }] : []
+  if (best) list.push(arrow(best, 'best'))
+  return list
+}
+
+function arrow(uci, kind) {
+  return { from: uci.slice(0, 2), to: uci.slice(2, 4), kind }
 }
 
 function renderEval() {
@@ -457,9 +480,10 @@ function renderLine() {
 function renderNext(node) {
   const list = node?.out ?? []
   const evaluation = evals.get(keyOf(chess.fen()))
-  const yours = node && node.turn === state.tree.color
-  const suggest = yours && evaluation?.best && !list.some(edge => edge.uci === evaluation.best)
-  $('next-caption').textContent = list.length ? (yours ? 'your moves' : 'your opponents’ moves') : ''
+  // In Both a position can be your move in some games and your opponent's in others.
+  const yours = node?.yours ?? 0
+  const suggest = yours > 0 && evaluation?.best && !list.some(edge => edge.uci === evaluation.best)
+  $('next-caption').textContent = list.length ? (yours === node.games ? 'your moves' : yours ? 'yours and your opponents’' : 'your opponents’ moves') : ''
   const rows = list.map((edge, i) => {
     const judgement = edge.mine ? judged(edge) : null
     const tag = !edge.mine
@@ -467,7 +491,9 @@ function renderNext(node) {
       : judgement
         ? `<span class="tag q-${judgement.quality}">${qualities[judgement.quality]}</span>`
         : '<span class="tag pending">Waiting</span>'
-    return `<li data-index="${i}" title="${escape(judgement ? describe(edge, judgement) : edge.target.opening)}">
+    const shared = edge.mine && edge.mine < edge.games ? `you played it in ${number(edge.mine)} of ${number(edge.games)} games` : ''
+    const title = [judgement ? describe(edge, judgement) : edge.target.opening, shared].filter(Boolean).join(' · ')
+    return `<li data-index="${i}" title="${escape(title)}">
         <span class="move">${escape(label(state.moves.length + 1, edge.san))}</span>
         ${tag}
         <span class="share">${bar(edge.target)}</span>
@@ -500,9 +526,9 @@ function renderMistakes() {
   const waiting = mine.filter(edge => !judged(edge)).length
   state.mistakes = mine
     .filter(edge => severity[edge.judged?.quality] > 0)
-    .sort((a, b) => b.games - a.games || severity[b.judged.quality] - severity[a.judged.quality] || b.judged.drop - a.judged.drop)
+    .sort((a, b) => b.mine - a.mine || severity[b.judged.quality] - severity[a.judged.quality] || b.judged.drop - a.judged.drop)
   const list = state.allMistakes ? state.mistakes : state.mistakes.slice(0, firstMistakes)
-  $('mistakes-caption').textContent = state.mistakes.length ? `${number(state.mistakes.length)} as ${titles[state.side]}` : ''
+  $('mistakes-caption').textContent = state.mistakes.length ? `${number(state.mistakes.length)} ${state.side === 'both' ? 'in all games' : `as ${titles[state.side]}`}` : ''
   $('mistakes').innerHTML = list.length
     ? list.map((edge, i) => {
         const { quality, pawns } = edge.judged
@@ -510,13 +536,49 @@ function renderMistakes() {
         return `<li data-index="${i}" title="${escape(describe(edge, edge.judged))}">
           <span class="move"><i class="dot q-${quality}"></i>${escape(label(edge.source.depth + 1, edge.san))}</span>
           <span class="from">after ${escape(edge.source.depth ? lineText(edge.source.line) : 'the start')}</span>
-          <span class="count">${number(edge.games)} ${edge.games === 1 ? 'game' : 'games'}</span>
+          <span class="count">${number(edge.mine)} ${edge.mine === 1 ? 'game' : 'games'}</span>
           <span class="detail"><span class="q-text q-${quality}">${qualities[quality]}</span> · −${pawns.toFixed(1)}${best ? ` · best ${escape(label(edge.source.depth + 1, sanOf(edge.source.fen, best)))}` : ''}</span>
         </li>`
       }).join('')
     : `<li class="empty">${analysis.failed ? 'Stockfish is not available, so your moves are not judged.' : waiting ? 'Stockfish is still checking your moves…' : `No inaccuracies, mistakes or blunders in your first ${state.session.settings.plies / 2} moves as ${titles[state.side]}.`}</li>`
   $('mistakes-foot').hidden = state.mistakes.length <= firstMistakes
   $('mistakes-more').textContent = state.allMistakes ? 'Show fewer' : `Show all ${number(state.mistakes.length)}`
+}
+
+// A small board next to a hovered mistake: the position before it, with the mistake and the best move as arrows.
+function showPreview(edge, row) {
+  if (!edge?.judged) return
+  const box = $('preview')
+  if (preview.edge !== edge) {
+    preview.edge = edge
+    const { source, judged: judgement } = edge
+    const best = evals.get(source.key)?.best
+    const list = [arrow(edge.uci, judgement.quality)]
+    if (best && best !== edge.uci) list.push(arrow(best, 'best'))
+    const last = source.via ? arrow(source.via.uci) : null
+    preview.board.orient(source.turn)
+    preview.board.set(new Chess(source.fen), last, list)
+    $('preview-text').innerHTML = `<p><b>${escape(label(source.depth + 1, edge.san))}</b> after ${escape(source.depth ? lineText(source.line) : 'the start')}</p>
+      <p><span class="q-text q-${judgement.quality}">${escape(describe(edge, judgement))}</span></p>`
+  }
+  box.hidden = false
+  const rect = row.getBoundingClientRect()
+  const width = box.offsetWidth
+  const height = box.offsetHeight
+  let x = rect.left - width - 12
+  let y = rect.top + rect.height / 2 - height / 2
+  if (x < 8) {
+    // No room left of the side panel, as on a narrow screen: above the row, or below it.
+    x = Math.min(Math.max(8, rect.left), innerWidth - width - 8)
+    y = rect.top - height - 8 >= 8 ? rect.top - height - 8 : rect.bottom + 8
+  }
+  box.style.left = `${x}px`
+  box.style.top = `${Math.min(Math.max(8, y), innerHeight - height - 8)}px`
+}
+
+function hidePreview() {
+  $('preview').hidden = true
+  preview.edge = null
 }
 
 function renderResults(node) {
@@ -764,8 +826,8 @@ function message(text, error = false) {
 
 function renderAbout() {
   $('about-body').innerHTML = `
-    <p>Your own games as one graph. Every position from the first moves of your games is a node and every move is an edge. Move orders that reach the same position meet in one node. Node size is the number of games. White and Black are separate graphs.</p>
-    <p>Stockfish checks every position and judges each of your moves by how much it lowers your chance to win, the way Lichess does. Best is Stockfish’s own first choice. Good loses less than 5% chance to win, an inaccuracy 5 to 10%, a mistake 10 to 15% and a blunder more than 15%.</p>
+    <p>Your own games as one graph. Every position from the first moves of your games is a node and every move is an edge. Move orders that reach the same position meet in one node. Node size is the number of games. Both shows all your games together. White and Black show only the games where you had that color.</p>
+    <p>Stockfish checks every position and judges each of your moves by how much it lowers your chance to win, the way Lichess does. Only your own moves are judged: your opponents’ moves stay gray. Best is Stockfish’s own first choice. Good loses less than 5% chance to win, an inaccuracy 5 to 10%, a mistake 10 to 15% and a blunder more than 15%.</p>
     <p>Everything runs in your browser. Your games come straight from Lichess or Chess.com, and Stockfish runs on your computer. Your games are not stored: reloading the page clears them. Only Stockfish’s evaluations are kept in this browser, so positions you analyzed before come back at once.</p>
     <h3>Credits</h3>
     <ul>

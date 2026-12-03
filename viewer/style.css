@@ -427,6 +427,27 @@ button { font: inherit; color: inherit; }
 
 .board .arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .arrows polygon { fill: var(--q-best); opacity: 0.8; }
+.arrows polygon.inaccuracy { fill: var(--q-inaccuracy); }
+.arrows polygon.mistake { fill: var(--q-mistake); }
+.arrows polygon.blunder { fill: var(--q-blunder); }
+
+.preview {
+  position: fixed;
+  z-index: 30;
+  width: 248px;
+  padding: 8px;
+  pointer-events: none;
+  background: var(--overlay);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-overlay);
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.preview .square img { cursor: default; }
+.preview p { margin: 8px 0 0; }
+.preview p + p { margin-top: 2px; }
+.preview b { color: var(--fg); font-weight: 600; }
 
 .eval { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-height: 22px; margin: 12px 0 0; font-size: 13px; }
 .eval .score { padding: 0 6px; border: 1px solid var(--border-muted); border-radius: 4px; background: var(--canvas-subtle); font-weight: 600; }

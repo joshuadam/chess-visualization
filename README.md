@@ -94,9 +94,9 @@ Then open `http://127.0.0.1:4174`. The page reads the notes in `output/`, so run
 Click **Your games** in the header (`/games.html`) to make the graph from your own games, without the command line:
 
 - Enter your Lichess or Chess.com username, or drop a PGN file. Lichess sends your latest games at once. Chess.com keeps games per month, so the page reads the months newest first until it has enough games.
-- Every position from the first moves of your games is a node and every move is an edge. White and Black are separate graphs.
+- Every position from the first moves of your games is a node and every move is an edge. **Both**, the default, shows all your games in one graph. **White** and **Black** show only the games where you had that color. Only your own moves are judged; your opponents' moves stay gray.
 - Stockfish 19 (the small, single-threaded WebAssembly build) checks every position in Web Workers and colors your moves: best, good, inaccuracy, mistake or blunder. A move is judged by how much it lowers your chance to win, with the thresholds Lichess uses. The graph shows up at once and fills with color while Stockfish works.
-- The board shows Stockfish's best move as an arrow. **Next moves** shows the judgement of each of your moves and the best move if you never played it. **Your most common mistakes** lists the mistakes you made most often; click one to go to the position before it.
+- The board shows Stockfish's best move as a green arrow, and your inaccuracies, mistakes and blunders from that position as arrows in their colors. **Next moves** shows the judgement of each of your moves and the best move if you never played it. **Your most common mistakes** lists the mistakes you made most often. Point at one to see the position with both arrows; click it to go there.
 - The imported games are not stored, so a reload starts empty. The evaluations stay in the browser, in IndexedDB, so positions analyzed before come back at once.
 
 | Option | Default | Description |

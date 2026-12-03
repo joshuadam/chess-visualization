@@ -65,7 +65,8 @@
     <canvas id="graph"></canvas>
     <div class="stage-tools">
       <div class="segmented" role="group" aria-label="Your color">
-        <button type="button" id="side-white" data-side="white" aria-pressed="true">White <span id="count-white"></span></button>
+        <button type="button" id="side-both" data-side="both" aria-pressed="true">Both <span id="count-both"></span></button>
+        <button type="button" id="side-white" data-side="white" aria-pressed="false">White <span id="count-white"></span></button>
         <button type="button" id="side-black" data-side="black" aria-pressed="false">Black <span id="count-black"></span></button>
       </div>
       <button class="btn btn-sm" id="fit" type="button">Fit</button>
@@ -139,6 +140,11 @@
     </section>
   </aside>
 </main>
+
+<div class="preview" id="preview" hidden>
+  <div class="board" id="preview-board"></div>
+  <div id="preview-text"></div>
+</div>
 
 <dialog class="dialog dialog-wide" id="import" aria-labelledby="import-title">
   <form id="import-form" novalidate>

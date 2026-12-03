@@ -1,18 +1,21 @@
 import { Chess } from 'chess.js'
 import { keyOf, label } from './ui.js'
 
-// The graph of one side of a player's games. Nodes are positions and edges are moves:
-//   node: { index, key, fen, turn, games, win, draw, loss, list (the games), out, in, parent, via, depth, line, label, eco, opening, named }
+// The graph of a player's games: those with one color ('w' or 'b'), or all of them when color is null.
+// Nodes are positions and edges are moves:
+//   node: { index, key, fen, turn, games, yours, win, draw, loss, list (the games), out, in, parent, via, depth, line, label, eco, opening, named }
 //   edge: { index, source, target, san, uci, games, mine }
-// mine is true for the player's own moves. parent and via (the edge from the parent) make a tree for the layout:
+// games counts every game. yours counts the games where the player is to move in the position, and mine the games
+// where the player made the move, so a move with mine 0 was only ever played by the opponents.
+// parent and via (the edge from the parent) make a tree for the layout:
 // every position hangs from the position it is reached from most often, by the fewest moves.
-export function buildRepertoire(games, { color, plies, openings }) {
+export function buildRepertoire(games, { color = null, plies, openings }) {
   const chess = new Chess()
   const root = createNode(chess.fen(), 0)
   const nodes = [root]
   const edges = []
   const byKey = new Map([[root.key, root]])
-  const list = games.filter(game => game.color === color)
+  const list = color ? games.filter(game => game.color === color) : games
 
   for (const game of list) {
     chess.reset()
@@ -36,12 +39,13 @@ export function buildRepertoire(games, { color, plies, openings }) {
       }
       let edge = node.out.find(item => item.target === next)
       if (!edge) {
-        edge = { index: edges.length, source: node, target: next, san: move.san, uci: move.from + move.to + (move.promotion ?? ''), games: 0, mine: node.turn === color }
+        edge = { index: edges.length, source: node, target: next, san: move.san, uci: move.from + move.to + (move.promotion ?? ''), games: 0, mine: 0 }
         edges.push(edge)
         node.out.push(edge)
         next.in.push(edge)
       }
       edge.games++
+      if (node.turn === game.color) edge.mine++
       if (!seen.has(next)) {
         seen.add(next)
         count(next, game)
@@ -87,11 +91,12 @@ export function buildRepertoire(games, { color, plies, openings }) {
 }
 
 function createNode(fen, index) {
-  return { index, key: keyOf(fen), fen, turn: fen.split(' ')[1], games: 0, win: 0, draw: 0, loss: 0, list: [], out: [], in: [] }
+  return { index, key: keyOf(fen), fen, turn: fen.split(' ')[1], games: 0, yours: 0, win: 0, draw: 0, loss: 0, list: [], out: [], in: [] }
 }
 
 function count(node, game) {
   node.games++
+  if (node.turn === game.color) node.yours++
   if (game.outcome) node[game.outcome]++
   node.list.push(game)
 }
